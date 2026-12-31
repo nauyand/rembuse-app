@@ -80,9 +80,14 @@ public final class RiwayatEkspor {
         return hasil;
     }
 
+    /** File yang disimpan berulang kali cukup tercatat sekali (yang terbaru). */
     public synchronized void tambah(Item item) {
-        List<Item> daftar = muat();
-        daftar.add(0, item);
+        List<Item> daftar = new ArrayList<>();
+        daftar.add(item);
+
+        for (Item lama : muat()) {
+            if (!lama.uri.equals(item.uri)) daftar.add(lama);
+        }
 
         while (daftar.size() > MAKS) {
             daftar.remove(daftar.size() - 1);

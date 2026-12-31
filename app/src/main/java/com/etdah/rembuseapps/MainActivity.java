@@ -1,15 +1,18 @@
 package com.etdah.rembuseapps;
 
+import android.annotation.SuppressLint;
 import android.app.DatePickerDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.ContentValues;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.provider.MediaStore;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -37,6 +40,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -50,13 +54,16 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -65,11 +72,6 @@ import java.util.regex.Pattern;
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "REMBUSE";
-
-    private static final String FOLDER_PATH = "Documents/Rembuse/";
-
-    private static final String MIME_XLSX =
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     /** File draf agar data tidak hilang saat layar diputar / app ditutup. */
     private static final String DRAFT_FILE = "draft.json";
@@ -80,7 +82,6 @@ public class MainActivity extends AppCompatActivity {
     /** Folder foto versi sebelumnya (untuk migrasi). */
     private static final String FOLDER_FOTO_LAMA = "draft_foto";
 
-    private static final String KEY_EDIT_INDEX = "editIndex";
     private static final String KEY_TUJUAN_FOTO = "tujuanFoto";
     private static final String KEY_HALAMAN = "halaman";
 
@@ -107,6 +108,47 @@ public class MainActivity extends AppCompatActivity {
     private static final ExecutorService executor =
             Executors.newSingleThreadExecutor();
 
+    // ---------- Jembatan pekerjaan latar belakang -> layar ----------
+
+    /** Sesuatu yang harus dijalankan pada activity yang sedang aktif. */
+    private interface AksiLayar {
+        void jalankan(MainActivity layar);
+    }
+
+    /**
+     * Activity yang sedang hidup. Dikosongkan di onDestroy. Hasil pekerjaan
+     * latar belakang dikirim ke sini, bukan ke activity yang memulainya,
+     * supaya tidak hilang saat layar diputar. Hanya diakses di main thread.
+     */
+    @SuppressLint("StaticFieldLeak")
+    private static MainActivity layarAktif;
+
+    /** Hasil yang datang saat tidak ada activity, menunggu activity berikutnya. */
+    private static final List<AksiLayar> antreanLayar = new ArrayList<>();
+
+    /**
+     * Foto yang namanya sudah dicatat tetapi filenya masih dibuat (atau belum
+     * diserahkan ke layar). Tidak boleh dianggap hilang atau dibersihkan.
+     */
+    private static final Set<String> fotoDiproses =
+            Collections.synchronizedSet(new HashSet<>());
+
+    /** Pekerjaan file yang sedang berjalan, kosong jika tidak ada. */
+    private static String pekerjaan = "";
+
+    /** true jika layar harus dikunci selama pekerjaan (saat membuka file). */
+    private static boolean pekerjaanMengunci = false;
+
+    private static void diLayar(AksiLayar aksi) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (layarAktif != null) {
+                aksi.jalankan(layarAktif);
+            } else {
+                antreanLayar.add(aksi);
+            }
+        });
+    }
+
     private final Locale localeIndonesia = new Locale("id", "ID");
 
     private final SimpleDateFormat dateFormat =
@@ -119,7 +161,7 @@ public class MainActivity extends AppCompatActivity {
     private Spinner spinnerKategori, spinnerFilter, spinnerUrut;
     private TextView txtJenisTerpilih, txtFotoForm;
     private TextView txtTotalSemua, txtSaldo;
-    private TextView txtDaftarTransaksi, txtStatus, txtJumlahFoto;
+    private TextView txtDaftarTransaksi, txtStatus, txtJumlahFoto, txtFileAktif;
     private LinearLayout listTransaksi;
     private RingkasanView ringkasanView;
     private TextView txtNamaPerusahaan;
@@ -145,9 +187,28 @@ public class MainActivity extends AppCompatActivity {
     /** Ke mana foto dari kamera/galeri akan dimasukkan. */
     private String tujuanFoto = TUJUAN_FORM;
 
-    /** File Excel terakhir yang diekspor (untuk tombol Bagikan). */
-    private String terakhirEksporUri = "";
-    private String terakhirEksporNama = "";
+    // ---------- File yang sedang dibuka (tujuan tombol Simpan) ----------
+
+    /** Kosong jika data di layar belum pernah disimpan ke file. */
+    private String fileAktifUri = "";
+    private String fileAktifNama = "";
+
+    /** Sidik isi file saat terakhir dibuka/disimpan dari aplikasi ini. */
+    private String fileAktifSidik = "";
+
+    /** Sidik data di layar saat terakhir dibuka/disimpan. */
+    private String isiTersimpan = "";
+
+    /** Isi manual di Excel (misalnya No. ref) yang ikut ditulis kembali. */
+    private Map<String, Map<String, Object>> selLain = new LinkedHashMap<>();
+
+    /** Isi file aktif yang akan hilang jika ditimpa. */
+    private List<String> peringatanFile = new ArrayList<>();
+
+    /** true jika draf gagal dibaca: foto yang ada jangan dibersihkan. */
+    private boolean drafRusak = false;
+
+    private AlertDialog dialogPekerjaan;
 
     private RiwayatEkspor riwayat;
     private Pengaturan pengaturan;
@@ -158,6 +219,10 @@ public class MainActivity extends AppCompatActivity {
     private ActivityResultLauncher<String[]> reopenExcelPicker;
     private ActivityResultLauncher<String[]> galeriPicker;
     private ActivityResultLauncher<Uri> kameraLauncher;
+
+    /** Hanya untuk Android 8-9, yang belum mendukung MediaStore ke Documents. */
+    private ActivityResultLauncher<String> buatDokumenLauncher;
+    private AksiLayar lanjutanBuatDokumen;
 
     // =====================================================================
     // Siklus hidup activity
@@ -193,30 +258,38 @@ public class MainActivity extends AppCompatActivity {
         editNominal.addTextChangedListener(new FormatRibuan(editNominal, null));
         editKas.addTextChangedListener(new FormatRibuan(editKas, this::perbaruiRekap));
 
-        // Jika layar diputar saat sedang mengedit, lanjutkan mode edit.
-        // Isian form sendiri dipulihkan otomatis oleh Android.
-        if (savedInstanceState != null) {
-            int index = savedInstanceState.getInt(KEY_EDIT_INDEX, -1);
-            if (index >= 0 && index < transaksiList.size()) {
-                editIndex = index;
-                btnTambahTransaksi.setText("✓  Simpan Perubahan");
-                btnBatalEdit.setVisibility(View.VISIBLE);
-            }
-        }
-
-        bersihkanFotoTakTerpakai();
+        if (!drafRusak) bersihkanFotoTakTerpakai();
 
         perbaruiTombolJenis();
         perbaruiFotoForm();
         perbaruiJumlahFoto();
-        perbaruiTombolBagikan();
         perbaruiRekap();
+    }
+
+    /** Dijalankan setelah isian layar dipulihkan Android. */
+    @Override
+    protected void onPostCreate(Bundle savedInstanceState) {
+        super.onPostCreate(savedInstanceState);
+
+        layarAktif = this;
+        tampilkanPekerjaan();
+        if (fotoDiproses.isEmpty()) periksaFotoHilang();
+
+        List<AksiLayar> tertunda = new ArrayList<>(antreanLayar);
+        antreanLayar.clear();
+        for (AksiLayar aksi : tertunda) aksi.jalankan(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (layarAktif == this) layarAktif = null;
+        if (dialogPekerjaan != null) dialogPekerjaan.dismiss();
+        super.onDestroy();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt(KEY_EDIT_INDEX, editIndex);
         outState.putString(KEY_TUJUAN_FOTO, tujuanFoto);
         outState.putInt(KEY_HALAMAN, halamanAktif);
     }
@@ -251,6 +324,7 @@ public class MainActivity extends AppCompatActivity {
         txtDaftarTransaksi = findViewById(R.id.txtDaftarTransaksi);
         txtStatus = findViewById(R.id.txtStatus);
         txtJumlahFoto = findViewById(R.id.txtJumlahFoto);
+        txtFileAktif = findViewById(R.id.txtFileAktif);
         listTransaksi = findViewById(R.id.listTransaksi);
         ringkasanView = findViewById(R.id.ringkasanView);
         txtNamaPerusahaan = findViewById(R.id.txtNamaPerusahaan);
@@ -273,14 +347,7 @@ public class MainActivity extends AppCompatActivity {
                 new ActivityResultContracts.OpenDocument(),
                 uri -> {
                     if (uri == null) return;
-
-                    try {
-                        getContentResolver().takePersistableUriPermission(
-                                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    } catch (SecurityException ignored) {
-                        // Tetap coba membaca file.
-                    }
-
+                    simpanIzin(uri);
                     muatFileExcel(uri);
                 }
         );
@@ -300,6 +367,41 @@ public class MainActivity extends AppCompatActivity {
                     prosesFotoKamera(tujuanFoto);
                 }
         );
+
+        buatDokumenLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument(BerkasExcel.MIME_XLSX),
+                uri -> {
+                    AksiLayar lanjutan = lanjutanBuatDokumen;
+                    lanjutanBuatDokumen = null;
+                    if (uri == null) return;
+                    simpanIzin(uri);
+
+                    PermintaanSimpan p = new PermintaanSimpan();
+                    p.tujuan = uri;
+                    p.nama = BerkasExcel.nama(getContentResolver(), uri, namaFileBawaan());
+                    p.lanjutan = lanjutan;
+                    tulisExcel(p);
+                }
+        );
+    }
+
+    /**
+     * Menyimpan izin akses file supaya tetap bisa ditimpa setelah aplikasi
+     * atau HP dinyalakan ulang.
+     */
+    private void simpanIzin(Uri uri) {
+        int baca = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        int tulis = Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+
+        try {
+            getContentResolver().takePersistableUriPermission(uri, baca | tulis);
+        } catch (SecurityException hanyaBaca) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, baca);
+            } catch (SecurityException ignored) {
+                // Tetap coba membaca file.
+            }
+        }
     }
 
     private void aturTombol() {
@@ -318,17 +420,13 @@ public class MainActivity extends AppCompatActivity {
 
         // File.
         findViewById(R.id.btnReopenExcel).setOnClickListener(v ->
-                konfirmasiGantiData(() ->
-                        reopenExcelPicker.launch(new String[]{MIME_XLSX})));
+                konfirmasiGantiData(layar ->
+                        layar.reopenExcelPicker.launch(new String[]{BerkasExcel.MIME_XLSX})));
 
         findViewById(R.id.btnRiwayat).setOnClickListener(v -> tampilkanRiwayat());
-        findViewById(R.id.btnEksporExcel).setOnClickListener(v -> eksporExcel());
-
-        btnBagikan.setOnClickListener(v -> {
-            if (!terakhirEksporUri.isEmpty()) {
-                bagikanFile(Uri.parse(terakhirEksporUri), terakhirEksporNama);
-            }
-        });
+        findViewById(R.id.btnSimpan).setOnClickListener(v -> simpan(null));
+        findViewById(R.id.btnSimpanSebagai).setOnClickListener(v -> simpanSebagai(null));
+        btnBagikan.setOnClickListener(v -> bagikanFileAktif());
 
         findViewById(R.id.btnMulaiBaru).setOnClickListener(v -> konfirmasiMulaiBaru());
         findViewById(R.id.btnPengaturan).setOnClickListener(v -> tampilkanPengaturan());
@@ -362,6 +460,7 @@ public class MainActivity extends AppCompatActivity {
         halamanRekap.setVisibility(idMenu == R.id.nav_rekap ? View.VISIBLE : View.GONE);
         halamanFile.setVisibility(idMenu == R.id.nav_file ? View.VISIBLE : View.GONE);
 
+        if (idMenu == R.id.nav_file) perbaruiInfoFile();
         if (berubah) scrollUtama.scrollTo(0, 0);
     }
 
@@ -643,71 +742,163 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Pekerjaan membuat satu file foto, dijalankan di latar belakang. */
+    private interface PembuatFoto {
+        void buat(File tujuan) throws Exception;
+    }
+
     private void prosesFotoKamera(String tujuan) {
-        txtStatus.setText("Mengompres foto...");
+        // Amankan dulu hasil jepretan, karena foto_kamera.jpg dihapus saat
+        // kamera dibuka lagi untuk foto berikutnya.
+        File kamera = fileKamera();
+        File jepretan = new File(kamera.getParentFile(),
+                "jepretan_" + UUID.randomUUID() + ".jpg");
 
-        executor.execute(() -> {
+        if (!kamera.renameTo(jepretan)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Foto tidak masuk")
+                    .setMessage("Aplikasi kamera tidak mengirimkan hasil fotonya. "
+                            + "Coba ulangi, atau foto dulu lewat aplikasi kamera "
+                            + "lalu masukkan dari Galeri.")
+                    .setPositiveButton("Mengerti", null)
+                    .show();
+            return;
+        }
+
+        List<PembuatFoto> daftar = new ArrayList<>();
+        daftar.add(file -> {
             try {
-                File sumber = fileKamera();
-                String nama = FotoHelper.kompresFile(sumber, folderFoto());
-                sumber.delete();
-
-                List<String> hasil = new ArrayList<>();
-                hasil.add(nama);
-
-                runOnUiThread(() -> tambahFoto(tujuan, hasil, 0));
-            } catch (Throwable t) {
-                Log.e(TAG, "Foto kamera gagal diproses", t);
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    tampilkanError("Foto gagal diproses", t);
-                });
+                FotoHelper.kompresFile(jepretan, file);
+            } finally {
+                jepretan.delete();
             }
         });
+        masukkanFoto(tujuan, daftar);
     }
 
     private void prosesFotoGaleri(List<Uri> uris, String tujuan) {
-        txtStatus.setText("Mengompres " + uris.size() + " foto...");
+        ContentResolver resolver = getApplicationContext().getContentResolver();
+        File cache = getCacheDir();
 
-        executor.execute(() -> {
-            List<String> hasil = new ArrayList<>();
-            int gagal = 0;
-
-            for (Uri uri : uris) {
-                try (InputStream input = getContentResolver().openInputStream(uri)) {
+        List<PembuatFoto> daftar = new ArrayList<>();
+        for (Uri uri : uris) {
+            daftar.add(file -> {
+                try (InputStream input = resolver.openInputStream(uri)) {
                     if (input == null) throw new Exception("Foto tidak dapat dibaca.");
-                    hasil.add(FotoHelper.simpanTerkompres(
-                            input, getCacheDir(), folderFoto()));
-                } catch (Throwable t) {
-                    gagal++;
-                    Log.w(TAG, "Foto galeri gagal: " + uri, t);
+                    FotoHelper.simpanTerkompres(input, cache, file);
                 }
-            }
-
-            final int jumlahGagal = gagal;
-            runOnUiThread(() -> tambahFoto(tujuan, hasil, jumlahGagal));
-        });
+            });
+        }
+        masukkanFoto(tujuan, daftar);
     }
 
-    private void tambahFoto(String tujuan, List<String> namaFile, int gagal) {
-        if (isFinishing() || isDestroyed()) return;
+    /**
+     * Mencatat foto SEKARANG juga, lalu memprosesnya di latar belakang.
+     *
+     * Karena namanya langsung tercatat, foto tetap ikut ke transaksi yang
+     * benar walaupun tombol Tambah ditekan sebelum prosesnya selesai.
+     */
+    private void masukkanFoto(String tujuan, List<PembuatFoto> daftar) {
+        List<String> target = TUJUAN_UMUM.equals(tujuan) ? fotoUmum : fotoForm;
 
-        if (TUJUAN_UMUM.equals(tujuan)) {
-            fotoUmum.addAll(namaFile);
-        } else {
-            fotoForm.addAll(namaFile);
+        for (PembuatFoto pembuat : daftar) {
+            String nama = FotoHelper.namaBaru();
+            File file = fileFoto(nama);
+
+            fotoDiproses.add(nama);
+            target.add(nama);
+
+            executor.execute(() -> {
+                try {
+                    pembuat.buat(file);
+                } catch (Throwable t) {
+                    // Dilaporkan ke pengguna oleh periksaFotoHilang().
+                    Log.w(TAG, "Foto gagal diproses: " + nama, t);
+                    file.delete();
+                }
+                fotoDiproses.remove(nama);
+                diLayar(MainActivity::fotoSelesaiDiproses);
+            });
         }
 
         perbaruiFotoForm();
         perbaruiJumlahFoto();
         simpanDraf();
 
-        String pesan = namaFile.size() + " foto ditambahkan"
-                + (TUJUAN_UMUM.equals(tujuan) ? " ke lampiran lain." : " ke transaksi ini.");
-        if (gagal > 0) pesan += " " + gagal + " foto gagal dibaca.";
-
-        txtStatus.setText(pesan);
+        String pesan = daftar.size() + " foto ditambahkan"
+                + (TUJUAN_UMUM.equals(tujuan) ? " ke lampiran lain" : " ke transaksi ini");
+        txtStatus.setText(pesan + ".");
         Toast.makeText(this, pesan, Toast.LENGTH_SHORT).show();
+    }
+
+    private void fotoSelesaiDiproses() {
+        perbaruiFotoForm();
+        perbaruiJumlahFoto();
+        if (fotoDiproses.isEmpty()) periksaFotoHilang();
+    }
+
+    /**
+     * Mencari foto yang tercatat tetapi filenya tidak ada: gagal diproses,
+     * atau aplikasi tertutup sebelum prosesnya selesai. Catatannya dilepas
+     * dan pengguna diberi tahu foto mana yang harus dimasukkan ulang.
+     */
+    private void periksaFotoHilang() {
+        List<String> pemilik = new ArrayList<>();
+        int jumlah = 0;
+
+        int hilang = lepasFotoHilang(fotoForm);
+        jumlah += hilang;
+        if (hilang > 0) pemilik.add("Transaksi yang sedang diisi");
+
+        for (Transaksi t : transaksiList) {
+            hilang = lepasFotoHilang(t.foto);
+            jumlah += hilang;
+            if (hilang > 0) pemilik.add(t.jenis + " - " + t.uraian);
+        }
+
+        hilang = lepasFotoHilang(fotoUmum);
+        jumlah += hilang;
+        if (hilang > 0) pemilik.add("Lampiran lain");
+
+        if (jumlah == 0) return;
+
+        perbaruiFotoForm();
+        perbaruiJumlahFoto();
+        perbaruiRekap();
+        simpanDraf();
+
+        StringBuilder pesan = new StringBuilder();
+        for (String p : pemilik) pesan.append("•  ").append(p).append("\n");
+        pesan.append("\nFotonya tidak bisa dibaca atau prosesnya terputus. ")
+                .append("Masukkan ulang foto untuk bagian di atas.");
+
+        txtStatus.setText(jumlah + " foto gagal masuk.");
+        new AlertDialog.Builder(this)
+                .setTitle(jumlah + " foto gagal masuk")
+                .setMessage(pesan)
+                .setPositiveButton("Mengerti", null)
+                .show();
+    }
+
+    private int lepasFotoHilang(List<String> daftar) {
+        int jumlah = 0;
+        for (Iterator<String> it = daftar.iterator(); it.hasNext(); ) {
+            String nama = it.next();
+            if (!fotoDiproses.contains(nama) && !fileFoto(nama).exists()) {
+                it.remove();
+                jumlah++;
+            }
+        }
+        return jumlah;
+    }
+
+    /** Misalnya "2 foto" atau "2 foto (1 sedang diproses...)". */
+    private String teksJumlahFoto(List<String> daftar) {
+        int proses = 0;
+        for (String nama : daftar) if (fotoDiproses.contains(nama)) proses++;
+
+        return daftar.size() + " foto"
+                + (proses > 0 ? " (" + proses + " sedang diproses...)" : "");
     }
 
     private void perbaruiFotoForm() {
@@ -715,7 +906,7 @@ public class MainActivity extends AppCompatActivity {
             txtFotoForm.setText("Foto bon (opsional): belum ada\n"
                     + "Transaksi tanpa bon tetap bisa disimpan.");
         } else {
-            txtFotoForm.setText("Foto bon: " + fotoForm.size() + " foto terlampir");
+            txtFotoForm.setText("Foto bon terlampir: " + teksJumlahFoto(fotoForm));
         }
 
         findViewById(R.id.btnFotoHapusForm).setEnabled(!fotoForm.isEmpty());
@@ -733,7 +924,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void perbaruiJumlahFoto() {
-        txtJumlahFoto.setText("Lampiran lain: " + fotoUmum.size() + " foto");
+        txtJumlahFoto.setText("Lampiran lain: " + teksJumlahFoto(fotoUmum));
+        perbaruiInfoFile();
     }
 
     private void konfirmasiHapusFotoUmum() {
@@ -778,6 +970,7 @@ public class MainActivity extends AppCompatActivity {
             for (File f : isi) {
                 if (f.isFile()
                         && !dipakai.contains(f.getName())
+                        && !fotoDiproses.contains(f.getName())
                         && f.lastModified() < batasWaktu) {
                     f.delete();
                 }
@@ -789,25 +982,29 @@ public class MainActivity extends AppCompatActivity {
     // Tambah, edit, dan hapus transaksi
     // =====================================================================
 
-    /** Dipanggil tombol Tambah / Simpan Perubahan. */
-    private void simpanTransaksi() {
+    /**
+     * Dipanggil tombol Tambah / Simpan Perubahan.
+     *
+     * @return false jika isian belum lengkap sehingga belum masuk daftar.
+     */
+    private boolean simpanTransaksi() {
         String tanggal = editPurchaseDate.getText().toString().trim();
         String uraian = editUraian.getText().toString().trim();
         double nominal = parseAngka(editNominal.getText().toString());
 
         if (tanggal.isEmpty()) {
             editPurchaseDate.setError("Tanggal pembelian wajib diisi");
-            return;
+            return false;
         }
 
         if (uraian.isEmpty()) {
             editUraian.setError("Uraian wajib diisi");
-            return;
+            return false;
         }
 
         if (!(nominal > 0)) {
             editNominal.setError("Masukkan nominal lebih besar dari nol");
-            return;
+            return false;
         }
 
         boolean modeEdit = editIndex >= 0 && editIndex < transaksiList.size();
@@ -825,7 +1022,7 @@ public class MainActivity extends AppCompatActivity {
                             + " yang lain, atau buat reimbursement terpisah.")
                     .setPositiveButton("Mengerti", null)
                     .show();
-            return;
+            return false;
         }
 
         Object item = spinnerKategori.getSelectedItem();
@@ -852,6 +1049,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         Toast.makeText(this, pesan, Toast.LENGTH_SHORT).show();
+        return true;
     }
 
     private void kosongkanFormTransaksi() {
@@ -864,6 +1062,14 @@ public class MainActivity extends AppCompatActivity {
 
         fotoForm.clear();
         perbaruiFotoForm();
+    }
+
+    /** true jika ada isian transaksi yang belum masuk ke daftar. */
+    private boolean formTerisi() {
+        return editIndex >= 0
+                || !fotoForm.isEmpty()
+                || !editUraian.getText().toString().trim().isEmpty()
+                || !editNominal.getText().toString().trim().isEmpty();
     }
 
     /** Menu yang muncul saat sebuah transaksi diketuk. */
@@ -1011,6 +1217,7 @@ public class MainActivity extends AppCompatActivity {
 
         perbaruiInfoJenis();
         perbaruiBadgeRekap();
+        perbaruiInfoFile();
         tampilkanDaftarTransaksi();
     }
 
@@ -1143,156 +1350,142 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =====================================================================
-    // Buka ulang file Excel
+    // File yang sedang dibuka
     // =====================================================================
 
-    /** Minta konfirmasi jika data di layar akan diganti. */
-    private void konfirmasiGantiData(Runnable lanjut) {
-        if (transaksiList.isEmpty() && fotoUmum.isEmpty()) {
-            lanjut.run();
+    private boolean adaIsi() {
+        return !transaksiList.isEmpty() || !fotoUmum.isEmpty() || formTerisi();
+    }
+
+    /** Sidik data di layar, untuk mengetahui apakah ada yang berubah. */
+    private String sidikIsi() {
+        try {
+            return BerkasExcel.sidik(new ByteArrayInputStream(
+                    isiKeJson().toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            Log.w(TAG, "Sidik isi gagal dihitung", e);
+            return "?";
+        }
+    }
+
+    /** true jika ada yang belum tersimpan ke file Excel. */
+    private boolean adaPerubahan() {
+        return formTerisi() || !sidikIsi().equals(isiTersimpan);
+    }
+
+    /** Keterangan file aktif dan tombol-tombol di tab File. */
+    private void perbaruiInfoFile() {
+        boolean belumAdaFile = fileAktifUri.isEmpty();
+
+        if (belumAdaFile) {
+            txtFileAktif.setText("File baru, belum pernah disimpan");
+        } else {
+            txtFileAktif.setText("File dibuka: " + fileAktifNama + "\n"
+                    + (adaPerubahan()
+                    ? "●  Ada perubahan yang belum disimpan"
+                    : "✓  Semua perubahan sudah tersimpan"));
+        }
+
+        btnBagikan.setVisibility(belumAdaFile ? View.GONE : View.VISIBLE);
+    }
+
+    private void mulaiPekerjaan(String teks, boolean mengunci) {
+        pekerjaan = teks;
+        pekerjaanMengunci = mengunci;
+        txtStatus.setText(teks);
+        tampilkanPekerjaan();
+    }
+
+    private void selesaiPekerjaan() {
+        pekerjaan = "";
+        pekerjaanMengunci = false;
+        tampilkanPekerjaan();
+    }
+
+    /** Menyesuaikan tombol file dan dialog tunggu dengan pekerjaan saat ini. */
+    private void tampilkanPekerjaan() {
+        boolean bebas = pekerjaan.isEmpty();
+
+        for (int id : new int[]{R.id.btnReopenExcel, R.id.btnRiwayat, R.id.btnSimpan,
+                R.id.btnSimpanSebagai, R.id.btnBagikan, R.id.btnMulaiBaru}) {
+            findViewById(id).setEnabled(bebas);
+        }
+
+        if (dialogPekerjaan != null) {
+            dialogPekerjaan.dismiss();
+            dialogPekerjaan = null;
+        }
+
+        if (!bebas) txtStatus.setText(pekerjaan);
+
+        // Saat file dibuka, isian di layar akan diganti. Kunci dulu supaya
+        // tidak ada yang mengetik data yang kemudian tertimpa.
+        if (pekerjaanMengunci) {
+            dialogPekerjaan = new AlertDialog.Builder(this)
+                    .setMessage(pekerjaan)
+                    .setCancelable(false)
+                    .show();
+        }
+    }
+
+    // =====================================================================
+    // Buka file Excel
+    // =====================================================================
+
+    /** Tawarkan menyimpan dulu jika data di layar akan diganti. */
+    private void konfirmasiGantiData(AksiLayar lanjut) {
+        if (!adaIsi() || !adaPerubahan()) {
+            lanjut.jalankan(this);
             return;
         }
 
+        String file = fileAktifUri.isEmpty() ? "" : " ke " + fileAktifNama;
+
         new AlertDialog.Builder(this)
-                .setTitle("Ganti data di layar?")
-                .setMessage("Transaksi dan foto yang sedang terbuka akan diganti dengan isi file. "
-                        + "Ekspor dulu jika data saat ini belum disimpan ke Excel.")
-                .setPositiveButton("Lanjutkan", (d, w) -> lanjut.run())
+                .setTitle("Simpan perubahan dulu?")
+                .setMessage("Data di layar belum disimpan" + file
+                        + ". Kalau tidak disimpan, perubahan itu hilang.")
+                .setPositiveButton("Simpan", (d, w) -> simpan(lanjut))
+                .setNeutralButton("Jangan Simpan", (d, w) -> lanjut.jalankan(this))
                 .setNegativeButton("Batal", null)
                 .show();
     }
 
+    /** Hasil membaca file Excel, siap ditampilkan di layar. */
+    private static class HasilMuat {
+        String uri, nama, sidik;
+        Map<String, String> resume;
+        final List<Transaksi> transaksi = new ArrayList<>();
+        final List<String> fotoUmum = new ArrayList<>();
+        final List<String> namaFoto = new ArrayList<>();
+        int fotoGagal;
+
+        /** Misalnya "Material no. 3": nominalnya kosong atau bukan angka. */
+        final List<String> nominalBermasalah = new ArrayList<>();
+        Map<String, Map<String, Object>> selLain;
+        List<String> peringatan;
+    }
+
     private void muatFileExcel(Uri uri) {
-        findViewById(R.id.btnReopenExcel).setEnabled(false);
-        txtStatus.setText("Sedang memuat data reimbursement...");
+        if (!pekerjaan.isEmpty()) return;
+        mulaiPekerjaan("Sedang membuka file...", true);
 
         executor.execute(() -> {
             File salinan = new File(getCacheDir(), "reopen_tmp.xlsx");
+            HasilMuat hasil = new HasilMuat();
 
             try {
-                // Salin dulu ke file sementara, lalu buka SEKALI dari disk.
-                try (InputStream input = getContentResolver().openInputStream(uri)) {
-                    if (input == null) {
-                        throw new Exception("File Excel tidak dapat dibuka.");
-                    }
-                    salinKeFile(input, salinan);
-                }
-
-                ExcelHelper.ReimburseData data = ExcelHelper.readReimbursement(salinan);
-
-                List<Transaksi> material = new ArrayList<>();
-                List<Transaksi> jasa = new ArrayList<>();
-                List<Transaksi> operasional = new ArrayList<>();
-
-                tambahkanTransaksiDariBaris(material, data.material, "Material");
-                tambahkanTransaksiDariBaris(jasa, data.jasa, "Jasa");
-                tambahkanTransaksiDariBaris(operasional, data.operasional, "Operasional");
-
-                // Foto: kompres ulang, lalu tempelkan kembali ke transaksinya
-                // berdasarkan keterangan "Bon <Jenis> no. <n>".
-                List<String> umumBaru = new ArrayList<>();
-                int fotoGagal = 0;
-                File sementara = new File(getCacheDir(), "reopen_foto.tmp");
-
-                for (ExcelHelper.Gambar g : data.photos) {
-                    String nama;
-
-                    try {
-                        tulisFile(sementara, g.data);
-                        nama = FotoHelper.simpanDariFile(sementara, folderFoto());
-                    } catch (Throwable t) {
-                        fotoGagal++;
-                        Log.w(TAG, "Foto dari Excel dilewati", t);
-                        continue;
-                    } finally {
-                        sementara.delete();
-                    }
-
-                    Transaksi pemilik = null;
-                    Matcher m = POLA_KETERANGAN_BON.matcher(g.keterangan);
-
-                    if (m.find()) {
-                        List<Transaksi> kelompok = "Material".equals(m.group(1)) ? material
-                                : "Jasa".equals(m.group(1)) ? jasa
-                                : operasional;
-                        int nomor = Integer.parseInt(m.group(2));
-                        if (nomor >= 1 && nomor <= kelompok.size()) {
-                            pemilik = kelompok.get(nomor - 1);
-                        }
-                    }
-
-                    if (pemilik != null) {
-                        pemilik.foto.add(nama);
-                    } else {
-                        umumBaru.add(nama);
-                    }
-                }
-
-                // Lepas referensi foto agar memori bisa dibebaskan.
-                data.photos.clear();
-
-                final List<Transaksi> transaksiBaru = new ArrayList<>();
-                transaksiBaru.addAll(material);
-                transaksiBaru.addAll(jasa);
-                transaksiBaru.addAll(operasional);
-
-                final Map<String, String> resume = data.resume;
-                final double kas = parseAngka(resume.get("H20"));
-                final int gagal = fotoGagal;
-
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-
-                    try {
-                        keluarModeEdit(true);
-                        kosongkanFormTransaksi();
-
-                        transaksiList.clear();
-                        transaksiList.addAll(transaksiBaru);
-
-                        fotoUmum.clear();
-                        fotoUmum.addAll(umumBaru);
-
-                        editProject.setText(teksAman(resume.get("G10")));
-                        editReimburseDate.setText(teksAman(resume.get("G11")));
-                        editPIC.setText(teksAman(resume.get("G12")));
-                        editKas.setText(kas > 0 ? angkaUntukInput(kas) : "");
-
-                        perbaruiJumlahFoto();
-                        perbaruiRekap();
-                        simpanDraf();
-
-                        int fotoTransaksi = 0;
-                        for (Transaksi t : transaksiList) fotoTransaksi += t.foto.size();
-
-                        String pesan = "File berhasil dimuat: "
-                                + transaksiList.size() + " transaksi, "
-                                + fotoTransaksi + " foto bon, "
-                                + fotoUmum.size() + " lampiran lain.";
-                        if (gagal > 0) pesan += "\n" + gagal + " gambar tidak bisa dibaca.";
-
-                        txtStatus.setText(pesan);
-
-                        Toast.makeText(MainActivity.this,
-                                "Berhasil memuat " + transaksiList.size() + " transaksi",
-                                Toast.LENGTH_LONG).show();
-                    } catch (Throwable t) {
-                        tampilkanError("Gagal menampilkan data", t);
-                    } finally {
-                        findViewById(R.id.btnReopenExcel).setEnabled(true);
-                    }
-                });
-
+                bacaFileExcel(uri, salinan, hasil);
+                diLayar(layar -> layar.tampilkanHasilMuat(hasil));
             } catch (Throwable t) {
                 // Throwable (bukan hanya Exception) supaya kehabisan
                 // memori pun tidak membuat aplikasi force close.
                 Log.e(TAG, "Gagal memuat reimbursement", t);
+                fotoDiproses.removeAll(hasil.namaFoto);
 
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-
-                    findViewById(R.id.btnReopenExcel).setEnabled(true);
-                    tampilkanError(
+                diLayar(layar -> {
+                    layar.selesaiPekerjaan();
+                    layar.tampilkanError(
                             t instanceof OutOfMemoryError
                                     ? "Memori tidak cukup untuk membuka file ini"
                                     : "Gagal memuat file",
@@ -1304,46 +1497,222 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void tambahkanTransaksiDariBaris(
-            List<Transaksi> hasil, List<List<String>> baris, String jenis) {
+    private void bacaFileExcel(Uri uri, File salinan, HasilMuat hasil) throws Exception {
+        // Salin dulu ke file sementara, lalu buka SEKALI dari disk.
+        BerkasExcel.salin(getContentResolver().openInputStream(uri), salinan);
 
-        for (List<String> kolom : baris) {
-            String tanggal = kolom.get(1);
-            String nominalTeks = kolom.get(2);
-            String kategori = kolom.get(3);
-            String uraian = kolom.get(4);
+        hasil.uri = uri.toString();
+        hasil.nama = BerkasExcel.nama(getContentResolver(), uri, "file Excel");
+        hasil.sidik = BerkasExcel.sidik(salinan);
 
-            // Baris kosong tidak dianggap transaksi.
-            if (tanggal.isEmpty() && nominalTeks.isEmpty()
-                    && kategori.isEmpty() && uraian.isEmpty()) {
+        ExcelHelper.ReimburseData data;
+        try (InputStream template = getAssets().open("TEMPLATE.xlsx")) {
+            data = ExcelHelper.readReimbursement(salinan, template);
+        }
+
+        hasil.resume = data.resume;
+        hasil.selLain = data.selLain;
+        hasil.peringatan = data.peringatan;
+        hasil.fotoGagal = data.fotoTidakTerbaca;
+
+        // Transaksi per nomor, misalnya "Material 2", untuk mencocokkan foto.
+        Map<String, Transaksi> perNomor = new HashMap<>();
+        tambahkanTransaksiDariBaris(hasil, data.material, "Material", perNomor);
+        tambahkanTransaksiDariBaris(hasil, data.jasa, "Jasa", perNomor);
+        tambahkanTransaksiDariBaris(hasil, data.operasional, "Operasional", perNomor);
+
+        // Foto ditempelkan kembali ke transaksinya berdasarkan keterangan
+        // "Bon <Jenis> no. <n>".
+        File sementara = new File(getCacheDir(), "reopen_foto.tmp");
+
+        for (ExcelHelper.Gambar g : data.photos) {
+            String nama = FotoHelper.namaBaru();
+            fotoDiproses.add(nama);
+
+            try {
+                tulisFile(sementara, g.data);
+                FotoHelper.simpanDariFile(sementara, fileFoto(nama));
+            } catch (Throwable t) {
+                fotoDiproses.remove(nama);
+                fileFoto(nama).delete();
+                hasil.fotoGagal++;
+                Log.w(TAG, "Foto dari Excel dilewati", t);
                 continue;
+            } finally {
+                sementara.delete();
             }
 
-            double nominal = parseAngka(nominalTeks);
+            hasil.namaFoto.add(nama);
 
-            if (!(nominal > 0)) continue;
+            Matcher m = POLA_KETERANGAN_BON.matcher(g.keterangan);
+            Transaksi pemilik = m.find()
+                    ? perNomor.get(m.group(1) + " " + m.group(2)) : null;
 
-            hasil.add(new Transaksi(jenis, tanggal, kategori, uraian, nominal, null));
+            (pemilik != null ? pemilik.foto : hasil.fotoUmum).add(nama);
+        }
+
+        if (hasil.fotoGagal > 0) {
+            hasil.peringatan.add(hasil.fotoGagal + " gambar yang tidak bisa dibaca");
         }
     }
 
+    private static void tambahkanTransaksiDariBaris(
+            HasilMuat hasil, List<List<String>> baris, String jenis,
+            Map<String, Transaksi> perNomor) {
+
+        for (List<String> kolom : baris) {
+            String nomor = kolom.get(0);
+            double nominal = parseAngka(kolom.get(2));
+
+            // Baris bermasalah tetap dimuat supaya tidak hilang saat disimpan.
+            if (!(nominal > 0)) hasil.nominalBermasalah.add(jenis + " no. " + nomor);
+
+            Transaksi t = new Transaksi(jenis, kolom.get(1), kolom.get(3),
+                    kolom.get(4), nominal, null);
+            hasil.transaksi.add(t);
+
+            String kunci = jenis + " " + nomor;
+            if (!perNomor.containsKey(kunci)) perNomor.put(kunci, t);
+        }
+    }
+
+    private void tampilkanHasilMuat(HasilMuat hasil) {
+        keluarModeEdit(false);
+        kosongkanFormTransaksi();
+
+        transaksiList.clear();
+        transaksiList.addAll(hasil.transaksi);
+        fotoUmum.clear();
+        fotoUmum.addAll(hasil.fotoUmum);
+        fotoDiproses.removeAll(hasil.namaFoto);
+
+        double kas = parseAngka(hasil.resume.get("H20"));
+        editProject.setText(teksAman(hasil.resume.get("G10")));
+        editReimburseDate.setText(teksAman(hasil.resume.get("G11")));
+        editPIC.setText(teksAman(hasil.resume.get("G12")));
+        editKas.setText(kas > 0 ? angkaUntukInput(kas) : "");
+
+        // Mulai sekarang tombol Simpan menimpa file ini.
+        fileAktifUri = hasil.uri;
+        fileAktifNama = hasil.nama;
+        fileAktifSidik = hasil.sidik;
+        selLain = hasil.selLain;
+        peringatanFile = hasil.peringatan;
+        isiTersimpan = sidikIsi();
+
+        selesaiPekerjaan();
+        perbaruiJumlahFoto();
+        perbaruiRekap();
+        simpanDraf();
+
+        int fotoTransaksi = 0;
+        for (Transaksi t : transaksiList) fotoTransaksi += t.foto.size();
+
+        String ringkas = transaksiList.size() + " transaksi, "
+                + fotoTransaksi + " foto bon, "
+                + fotoUmum.size() + " lampiran lain.";
+        txtStatus.setText("File berhasil dibuka: " + ringkas);
+
+        StringBuilder catatan = new StringBuilder();
+
+        if (fotoTransaksi == 0 && !fotoUmum.isEmpty()) {
+            catatan.append("\n\nFoto di file ini tidak punya keterangan milik transaksi "
+                    + "mana (biasanya dari versi aplikasi lama), jadi semuanya masuk ke "
+                    + "Lampiran lain di tab File.");
+        }
+
+        if (!hasil.nominalBermasalah.isEmpty()) {
+            catatan.append("\n\nPeriksa nominal: ")
+                    .append(gabung(hasil.nominalBermasalah)).append('.');
+        }
+
+        if (!peringatanFile.isEmpty()) {
+            catatan.append("\n\nBagian ini tidak bisa dipertahankan aplikasi dan akan "
+                    + "hilang jika file ditimpa:\n").append(daftarPeringatan())
+                    .append("\n\nPakai Simpan Sebagai supaya file aslinya tetap utuh.");
+        }
+
+        if (catatan.length() > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("File berhasil dibuka")
+                    .setMessage(ringkas + catatan)
+                    .setPositiveButton("Mengerti", null)
+                    .show();
+        } else {
+            Toast.makeText(this, "Berhasil membuka " + transaksiList.size() + " transaksi",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String daftarPeringatan() {
+        StringBuilder sb = new StringBuilder();
+        for (String p : peringatanFile) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append("•  ").append(p);
+        }
+        return sb.toString();
+    }
+
     // =====================================================================
-    // Ekspor Excel
+    // Simpan & Simpan Sebagai
     // =====================================================================
 
-    private void eksporExcel() {
-        String proyek = editProject.getText().toString().trim();
-        String pic = editPIC.getText().toString().trim();
-        String tanggalReimburse = editReimburseDate.getText().toString().trim();
+    /** Satu permintaan simpan beserta hal yang sudah disetujui pengguna. */
+    private static class PermintaanSimpan {
+        /** File yang ditimpa, atau null untuk membuat file baru. */
+        Uri tujuan;
+        String nama;
 
-        if (proyek.isEmpty() || pic.isEmpty() || tanggalReimburse.isEmpty()) {
+        /** null = timpa tanpa memeriksa perubahan dari luar aplikasi. */
+        String sidikTerakhir;
+        boolean tanpaFotoHilang;
+
+        /** Dijalankan setelah berhasil disimpan (boleh null). */
+        AksiLayar lanjutan;
+    }
+
+    /** Ada foto bon yang filenya tidak bisa dibaca saat menyusun Excel. */
+    private static class FotoTidakTerbaca extends Exception {
+        final List<String> pemilik;
+
+        FotoTidakTerbaca(List<String> pemilik) {
+            super(pemilik.size() + " foto tidak terbaca");
+            this.pemilik = pemilik;
+        }
+    }
+
+    /** Tombol Simpan: menimpa file yang dibuka, atau meminta nama jika belum ada. */
+    private void simpan(AksiLayar lanjutan) {
+        periksaSebelumSimpan(layar -> {
+            if (layar.fileAktifUri.isEmpty()) {
+                layar.tanyaNamaFile(lanjutan);
+            } else {
+                layar.timpaFileAktif(lanjutan);
+            }
+        });
+    }
+
+    /** Tombol Simpan Sebagai: selalu membuat file baru, file lama tidak berubah. */
+    private void simpanSebagai(AksiLayar lanjutan) {
+        periksaSebelumSimpan(layar -> layar.tanyaNamaFile(lanjutan));
+    }
+
+    /** Menjalankan {@code lanjut} jika data sudah lengkap untuk disimpan. */
+    private void periksaSebelumSimpan(AksiLayar lanjut) {
+        if (!pekerjaan.isEmpty()) return;
+
+        boolean proyekKosong = editProject.getText().toString().trim().isEmpty();
+        boolean picKosong = editPIC.getText().toString().trim().isEmpty();
+        boolean tanggalKosong = editReimburseDate.getText().toString().trim().isEmpty();
+
+        if (proyekKosong || picKosong || tanggalKosong) {
             // Kolom ini ada di tab Input, jadi pindahkan dulu agar terlihat.
             pindahHalaman(R.id.nav_input);
 
-            if (proyek.isEmpty()) {
+            if (proyekKosong) {
                 editProject.setError("Nama proyek wajib diisi");
                 editProject.requestFocus();
-            } else if (pic.isEmpty()) {
+            } else if (picKosong) {
                 editPIC.setError("PIC wajib diisi");
                 editPIC.requestFocus();
             } else {
@@ -1378,224 +1747,355 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        if (!fotoForm.isEmpty()) {
-            Toast.makeText(this,
-                    "Ada foto bon di form yang belum disimpan ke transaksi",
-                    Toast.LENGTH_LONG).show();
+        if (!formTerisi()) {
+            lanjut.jalankan(this);
+            return;
         }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Ada transaksi yang belum ditambahkan")
+                .setMessage("Isian"
+                        + (fotoForm.isEmpty() ? "" : " dan " + fotoForm.size() + " foto bon")
+                        + " di tab Input belum masuk ke daftar transaksi, "
+                        + "jadi belum ikut tersimpan ke Excel.")
+                .setPositiveButton("Tambahkan", (d, w) -> {
+                    pindahHalaman(R.id.nav_input);
+                    if (simpanTransaksi()) lanjut.jalankan(this);
+                })
+                .setNeutralButton("Simpan Tanpa Ini", (d, w) -> lanjut.jalankan(this))
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void timpaFileAktif(AksiLayar lanjutan) {
+        PermintaanSimpan p = new PermintaanSimpan();
+        p.tujuan = Uri.parse(fileAktifUri);
+        p.nama = fileAktifNama;
+        p.sidikTerakhir = fileAktifSidik;
+        p.lanjutan = lanjutan;
+
+        if (peringatanFile.isEmpty()) {
+            tulisExcel(p);
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Timpa " + fileAktifNama + "?")
+                .setMessage("Bagian ini akan hilang dari file:\n" + daftarPeringatan())
+                .setPositiveButton("Simpan Sebagai", (d, w) -> tanyaNamaFile(lanjutan))
+                .setNeutralButton("Timpa", (d, w) -> tulisExcel(p))
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private String namaFileBawaan() {
+        String proyek = editProject.getText().toString().trim().replaceAll("\\s+", "_");
+        String tanggal = new SimpleDateFormat("yyMMdd", Locale.US).format(new Date());
+        return BerkasExcel.rapikanNama("Reimbursement_" + proyek + "_" + tanggal);
+    }
+
+    private void tanyaNamaFile(AksiLayar lanjutan) {
+        tanyaNamaFile(fileAktifNama.isEmpty() ? namaFileBawaan() : fileAktifNama, lanjutan);
+    }
+
+    private void tanyaNamaFile(String usulan, AksiLayar lanjutan) {
+        // Android 8-9: nama dan folder dipilih lewat dialog bawaan sistem.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            lanjutanBuatDokumen = lanjutan;
+            buatDokumenLauncher.launch(usulan);
+            return;
+        }
+
+        EditText isian = new EditText(this);
+        isian.setId(R.id.isianNamaFile);
+        isian.setSingleLine(true);
+        isian.setText(usulan.replaceAll("(?i)\\.xlsx$", ""));
+        isian.setSelection(isian.getText().length());
+
+        LinearLayout wadah = new LinearLayout(this);
+        wadah.setPadding(dp(20), dp(8), dp(20), 0);
+        wadah.addView(isian, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle("Simpan sebagai")
+                .setMessage("Nama file (disimpan di " + BerkasExcel.FOLDER + ")")
+                .setView(wadah)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    String nama = BerkasExcel.rapikanNama(isian.getText().toString());
+                    if (nama.isEmpty()) nama = namaFileBawaan();
+                    buatAtauTimpa(nama, lanjutan);
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void buatAtauTimpa(String nama, AksiLayar lanjutan) {
+        PermintaanSimpan p = new PermintaanSimpan();
+        p.nama = nama;
+        p.lanjutan = lanjutan;
+
+        Uri sudahAda = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? BerkasExcel.cari(getContentResolver(), nama) : null;
+
+        if (sudahAda == null) {
+            tulisExcel(p);
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Nama sudah dipakai")
+                .setMessage(nama + " sudah ada. Timpa file itu, atau pakai nama lain?")
+                .setPositiveButton("Ganti Nama", (d, w) -> tanyaNamaFile(nama, lanjutan))
+                .setNeutralButton("Timpa", (d, w) -> {
+                    p.tujuan = sudahAda;
+                    tulisExcel(p);
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    /** Menyusun file Excel dari data di layar lalu menulisnya ke tujuan. */
+    private void tulisExcel(PermintaanSimpan p) {
+        if (!pekerjaan.isEmpty()) return;
 
         simpanDraf();
 
-        // Snapshot agar data yang diekspor konsisten.
-        final String proyekFinal = proyek;
-        final String picFinal = pic;
-        final String tanggalFinal = tanggalReimburse;
-        final double kasFinal = ambilKas();
-        final List<Transaksi> transaksiFinal = new ArrayList<>();
-        for (Transaksi t : transaksiList) transaksiFinal.add(t.salin());
-        final List<String> fotoUmumFinal = new ArrayList<>(fotoUmum);
-        final String perusahaanFinal = pengaturan.namaPerusahaan();
+        // Snapshot agar data yang disimpan konsisten.
+        final String proyek = editProject.getText().toString().trim();
+        final String pic = editPIC.getText().toString().trim();
+        final String tanggal = editReimburseDate.getText().toString().trim();
+        final double kas = ambilKas();
+        final List<Transaksi> transaksi = new ArrayList<>();
+        for (Transaksi t : transaksiList) transaksi.add(t.salin());
+        final List<String> umum = new ArrayList<>(fotoUmum);
+        final Map<String, Map<String, Object>> sel = selLain;
+        final String isi = sidikIsi();
+        final String perusahaan = pengaturan.namaPerusahaan();
 
-        findViewById(R.id.btnEksporExcel).setEnabled(false);
-        txtStatus.setText("Sedang membuat file Excel...");
+        mulaiPekerjaan("Sedang menyimpan file Excel...", false);
 
         executor.execute(() -> {
-            Uri outputUri = null;
+            File hasil = new File(getCacheDir(), "simpan_tmp.xlsx");
 
             try {
                 // Susun foto dengan urutan yang sama seperti penomoran Rincian.
                 List<ExcelHelper.Gambar> gambar = new ArrayList<>();
-                Map<Transaksi, String> keterangan = new IdentityHashMap<>();
-                int nomorLampiran = 1;
-                int fotoGagal = 0;
+                List<String> fotoHilang = new ArrayList<>();
+                Map<Transaksi, String> keterangan =
+                        susunFoto(transaksi, umum, gambar, fotoHilang);
 
-                for (String jenis : new String[]{"Material", "Jasa", "Operasional"}) {
-                    int nomorTransaksi = 1;
-
-                    for (Transaksi t : transaksiFinal) {
-                        if (!t.jenis.equals(jenis)) continue;
-
-                        List<String> nomor = new ArrayList<>();
-
-                        for (String namaFoto : t.foto) {
-                            try {
-                                File f = fileFoto(namaFoto);
-                                int[] ukuran = FotoHelper.ukuran(f);
-                                gambar.add(new ExcelHelper.Gambar(
-                                        bacaFile(f), ukuran[0], ukuran[1],
-                                        "Bon " + jenis + " no. " + nomorTransaksi
-                                                + " | " + t.uraian
-                                                + " | " + formatRupiah(t.nominal)));
-                                nomor.add(String.valueOf(nomorLampiran++));
-                            } catch (Throwable e) {
-                                fotoGagal++;
-                                Log.w(TAG, "Foto bon tidak terbaca: " + namaFoto, e);
-                            }
-                        }
-
-                        keterangan.put(t, nomor.isEmpty()
-                                ? "Tanpa bon"
-                                : "Bon: lampiran " + gabung(nomor));
-
-                        nomorTransaksi++;
-                    }
+                if (!fotoHilang.isEmpty() && !p.tanpaFotoHilang) {
+                    throw new FotoTidakTerbaca(fotoHilang);
                 }
-
-                for (String namaFoto : fotoUmumFinal) {
-                    try {
-                        File f = fileFoto(namaFoto);
-                        int[] ukuran = FotoHelper.ukuran(f);
-                        gambar.add(new ExcelHelper.Gambar(
-                                bacaFile(f), ukuran[0], ukuran[1], "Lampiran lain"));
-                        nomorLampiran++;
-                    } catch (Throwable e) {
-                        fotoGagal++;
-                        Log.w(TAG, "Lampiran lain tidak terbaca: " + namaFoto, e);
-                    }
-                }
-
-                String projectFileName = proyekFinal
-                        .replaceAll("[\\\\/:*?\"<>|]", "_")
-                        .replaceAll("\\s+", "_")
-                        .trim();
-
-                String timestampSingkat = new SimpleDateFormat(
-                        "yyMMdd", Locale.US).format(new Date());
-
-                String fileName = "Reimbursement_" + projectFileName
-                        + "_" + timestampSingkat + ".xlsx";
-
-                Map<String, Map<String, Object>> allData = new LinkedHashMap<>();
 
                 // Hanya isi sel input. Sel total & saldo (H15-H18, H22)
                 // dibiarkan berupa rumus template.
                 Map<String, Object> resume = new LinkedHashMap<>();
-                resume.put("G10", proyekFinal);
-                resume.put("G11", tanggalFinal);
-                resume.put("G12", picFinal);
-                resume.put("H20", kasFinal);
+                Map<String, Object> rincian = new LinkedHashMap<>();
+                if (sel.containsKey("Resume")) resume.putAll(sel.get("Resume"));
+                if (sel.containsKey("Rincian")) rincian.putAll(sel.get("Rincian"));
 
-                Map<String, Object> rincian = buatDataRincian(transaksiFinal, keterangan);
+                resume.put("G10", proyek);
+                resume.put("G11", tanggal);
+                resume.put("G12", pic);
+                resume.put("H20", kas);
+                rincian.putAll(buatDataRincian(transaksi, keterangan));
 
                 // Judul dokumen mengikuti nama perusahaan di Pengaturan.
-                if (!perusahaanFinal.isEmpty()) {
-                    resume.put("E3", perusahaanFinal + "\nREIMBURSEMENT");
-                    rincian.put("A2", perusahaanFinal + "\nRINCIAN PENGELUARAN");
+                if (!perusahaan.isEmpty()) {
+                    resume.put("E3", perusahaan + "\nREIMBURSEMENT");
+                    rincian.put("A2", perusahaan + "\nRINCIAN PENGELUARAN");
                 }
 
-                allData.put("Resume", resume);
-                allData.put("Rincian", rincian);
+                Map<String, Map<String, Object>> semua = new LinkedHashMap<>();
+                semua.put("Resume", resume);
+                semua.put("Rincian", rincian);
 
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-                values.put(MediaStore.MediaColumns.MIME_TYPE, MIME_XLSX);
-                values.put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER_PATH);
-                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-
-                Uri collection = MediaStore.Files.getContentUri(
-                        MediaStore.VOLUME_EXTERNAL_PRIMARY);
-
-                outputUri = getContentResolver().insert(collection, values);
-
-                if (outputUri == null) {
-                    throw new Exception("Gagal membuat file Excel.");
-                }
-
+                // Buat dan periksa di memori aplikasi dulu. File tujuan baru
+                // disentuh setelah hasilnya pasti benar.
                 try (InputStream template = getAssets().open("TEMPLATE.xlsx");
-                     OutputStream output =
-                             getContentResolver().openOutputStream(outputUri)) {
-
-                    if (output == null) {
-                        throw new Exception("Gagal membuka file output.");
-                    }
-
-                    ExcelHelper.writeWorkbook(template, output, allData, gambar);
+                     OutputStream output = new FileOutputStream(hasil)) {
+                    ExcelHelper.writeWorkbook(template, output, semua, gambar);
                 }
-
                 gambar.clear();
 
-                // Pastikan hasil bisa dibaca sebelum dipublikasikan.
-                try (InputStream verify =
-                             getContentResolver().openInputStream(outputUri)) {
-
-                    if (verify == null) {
-                        throw new Exception("Gagal membaca hasil Excel.");
-                    }
-
-                    String hasil = ExcelHelper.readCell(verify, "Resume", "G10");
-
-                    if (!proyekFinal.equals(hasil)) {
-                        throw new Exception("Verifikasi Resume!G10 gagal: " + hasil);
+                try (InputStream periksa = new FileInputStream(hasil)) {
+                    String terbaca = ExcelHelper.readCell(periksa, "Resume", "G10");
+                    if (!proyek.equals(terbaca)) {
+                        throw new Exception("Verifikasi Resume!G10 gagal: " + terbaca);
                     }
                 }
 
-                ContentValues published = new ContentValues();
-                published.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                getContentResolver().update(outputUri, published, null, null);
+                ContentResolver resolver = getContentResolver();
+                Uri uri = p.tujuan;
 
-                // FITUR 8: catat ke riwayat ekspor.
+                if (uri != null) {
+                    BerkasExcel.timpa(resolver, uri, hasil,
+                            new File(getCacheDir(), "cadangan_tmp.xlsx"), p.sidikTerakhir);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    uri = BerkasExcel.buat(resolver, p.nama, hasil);
+                } else {
+                    throw new IllegalStateException("Tujuan file belum dipilih.");
+                }
+
+                // Nama bisa berbeda dari yang diminta, misalnya ditambah " (1)".
+                String nama = BerkasExcel.nama(resolver, uri, p.nama);
+                String sidik = BerkasExcel.sidik(hasil);
+
                 double total = 0;
-                for (Transaksi t : transaksiFinal) total += t.nominal;
-
+                for (Transaksi t : transaksi) total += t.nominal;
                 riwayat.tambah(new RiwayatEkspor.Item(
-                        fileName, outputUri.toString(), proyekFinal, tanggalFinal,
-                        total, transaksiFinal.size(), System.currentTimeMillis()));
+                        nama, uri.toString(), proyek, tanggal,
+                        total, transaksi.size(), System.currentTimeMillis()));
 
-                final Uri hasilUri = outputUri;
-                final int gagal = fotoGagal;
-
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-
-                    findViewById(R.id.btnEksporExcel).setEnabled(true);
-
-                    terakhirEksporUri = hasilUri.toString();
-                    terakhirEksporNama = fileName;
-                    perbaruiTombolBagikan();
-                    simpanDraf();
-
-                    String pesan = "Ekspor berhasil!\n" + FOLDER_PATH + fileName;
-
-                    if (gagal > 0) {
-                        pesan += "\nPerhatian: " + gagal
-                                + " foto tidak bisa dibaca dan tidak ikut terlampir.";
-                    }
-
-                    txtStatus.setText(pesan);
-
-                    // FITUR 2: tawarkan langsung untuk dibagikan.
-                    new AlertDialog.Builder(this)
-                            .setTitle("Ekspor berhasil")
-                            .setMessage("File disimpan di " + FOLDER_PATH + fileName
-                                    + (gagal > 0 ? "\n\n" + gagal + " foto tidak ikut terlampir." : ""))
-                            .setPositiveButton("Bagikan", (d, w) -> bagikanFile(hasilUri, fileName))
-                            .setNegativeButton("Tutup", null)
-                            .show();
-                });
+                final Uri uriFinal = uri;
+                diLayar(layar -> layar.selesaiSimpan(p, uriFinal, nama, sidik, isi));
 
             } catch (Throwable t) {
-                Log.e(TAG, "Gagal ekspor Excel", t);
+                Log.e(TAG, "Gagal menyimpan Excel", t);
+                diLayar(layar -> {
+                    layar.selesaiPekerjaan();
+                    layar.tampilkanGagalSimpan(p, t);
+                });
+            } finally {
+                hasil.delete();
+            }
+        });
+    }
 
-                if (outputUri != null) {
-                    try {
-                        getContentResolver().delete(outputUri, null, null);
-                    } catch (Throwable ignored) {
-                        // Abaikan.
+    /**
+     * Mengumpulkan semua foto beserta keterangannya.
+     *
+     * @return keterangan bon tiap transaksi untuk kolom F sheet Rincian.
+     */
+    private Map<Transaksi, String> susunFoto(
+            List<Transaksi> transaksi, List<String> umum,
+            List<ExcelHelper.Gambar> gambar, List<String> fotoHilang) {
+
+        Map<Transaksi, String> keterangan = new IdentityHashMap<>();
+
+        for (String jenis : new String[]{"Material", "Jasa", "Operasional"}) {
+            int nomorTransaksi = 0;
+
+            for (Transaksi t : transaksi) {
+                if (!t.jenis.equals(jenis)) continue;
+                nomorTransaksi++;
+
+                List<String> nomor = new ArrayList<>();
+                for (String nama : t.foto) {
+                    if (tambahGambar(gambar, nama, "Bon " + jenis + " no. " + nomorTransaksi
+                            + " | " + t.uraian + " | " + formatRupiah(t.nominal))) {
+                        nomor.add(String.valueOf(gambar.size()));
+                    } else {
+                        fotoHilang.add(jenis + " - " + t.uraian);
                     }
                 }
 
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-
-                    findViewById(R.id.btnEksporExcel).setEnabled(true);
-                    tampilkanError(
-                            t instanceof OutOfMemoryError
-                                    ? "Memori tidak cukup untuk membuat file"
-                                    : "Ekspor gagal",
-                            t);
-                });
+                keterangan.put(t, nomor.isEmpty()
+                        ? "Tanpa bon" : "Bon: lampiran " + gabung(nomor));
             }
-        });
+        }
+
+        for (String nama : umum) {
+            if (!tambahGambar(gambar, nama, "Lampiran lain")) fotoHilang.add("Lampiran lain");
+        }
+
+        return keterangan;
+    }
+
+    private boolean tambahGambar(List<ExcelHelper.Gambar> gambar, String nama, String ket) {
+        try {
+            File f = fileFoto(nama);
+            int[] ukuran = FotoHelper.ukuran(f);
+            gambar.add(new ExcelHelper.Gambar(bacaFile(f), ukuran[0], ukuran[1], ket));
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "Foto tidak terbaca: " + nama, e);
+            return false;
+        }
+    }
+
+    private void selesaiSimpan(PermintaanSimpan p, Uri uri, String nama,
+                               String sidik, String isi) {
+        fileAktifUri = uri.toString();
+        fileAktifNama = nama;
+        fileAktifSidik = sidik;
+        isiTersimpan = isi;
+        peringatanFile = new ArrayList<>();
+
+        selesaiPekerjaan();
+        perbaruiInfoFile();
+        simpanDraf();
+        txtStatus.setText("Tersimpan: " + nama);
+
+        if (p.lanjutan != null) {
+            Toast.makeText(this, "Tersimpan: " + nama, Toast.LENGTH_SHORT).show();
+            p.lanjutan.jalankan(this);
+        } else if (p.tujuan != null) {
+            Toast.makeText(this, "Perubahan disimpan ke " + nama, Toast.LENGTH_LONG).show();
+        } else {
+            // File baru: tawarkan langsung untuk dibagikan.
+            new AlertDialog.Builder(this)
+                    .setTitle("File tersimpan")
+                    .setMessage(BerkasExcel.FOLDER + nama
+                            + "\n\nPerubahan berikutnya cukup tekan Simpan, "
+                            + "file ini akan diperbarui.")
+                    .setPositiveButton("Bagikan", (d, w) -> bagikanFile(uri, nama))
+                    .setNegativeButton("Tutup", null)
+                    .show();
+        }
+    }
+
+    private void tampilkanGagalSimpan(PermintaanSimpan p, Throwable t) {
+        txtStatus.setText("Belum tersimpan.");
+
+        if (t instanceof BerkasExcel.BerubahDiLuar) {
+            new AlertDialog.Builder(this)
+                    .setTitle("File sudah berubah")
+                    .setMessage(p.nama + " diubah di luar aplikasi (misalnya di Excel) sejak "
+                            + "terakhir dibuka di sini. Kalau ditimpa, perubahan itu hilang.")
+                    .setPositiveButton("Simpan Sebagai", (d, w) -> tanyaNamaFile(p.lanjutan))
+                    .setNeutralButton("Timpa", (d, w) -> {
+                        p.sidikTerakhir = null;
+                        tulisExcel(p);
+                    })
+                    .setNegativeButton("Batal", null)
+                    .show();
+
+        } else if (t instanceof BerkasExcel.TidakBisaDitimpa) {
+            boolean utuh = ((BerkasExcel.TidakBisaDitimpa) t).isiLamaUtuh;
+            new AlertDialog.Builder(this)
+                    .setTitle("File tidak bisa ditimpa")
+                    .setMessage((utuh
+                            ? p.nama + " mungkin sudah dihapus, dipindah, atau hanya boleh dibaca."
+                            : "Penulisan ke " + p.nama + " terputus dan isinya mungkin rusak.")
+                            + "\n\nData di aplikasi masih lengkap. Simpan sebagai file baru?")
+                    .setPositiveButton("Simpan Sebagai", (d, w) -> tanyaNamaFile(p.lanjutan))
+                    .setNegativeButton("Batal", null)
+                    .show();
+
+        } else if (t instanceof FotoTidakTerbaca) {
+            StringBuilder daftar = new StringBuilder();
+            for (String pemilik : ((FotoTidakTerbaca) t).pemilik) {
+                daftar.append("•  ").append(pemilik).append('\n');
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Ada foto yang tidak terbaca")
+                    .setMessage(daftar + "\nFile belum disimpan. Masukkan ulang fotonya, "
+                            + "atau simpan tanpa foto tersebut.")
+                    .setPositiveButton("Batal", null)
+                    .setNeutralButton("Simpan Tanpa Foto", (d, w) -> {
+                        p.tanpaFotoHilang = true;
+                        tulisExcel(p);
+                    })
+                    .show();
+
+        } else {
+            tampilkanError(t instanceof OutOfMemoryError
+                    ? "Memori tidak cukup untuk membuat file" : "Gagal menyimpan", t);
+        }
     }
 
     /**
@@ -1664,17 +2164,29 @@ public class MainActivity extends AppCompatActivity {
     // FITUR 2 & 8: Bagikan dan riwayat ekspor
     // =====================================================================
 
-    private void perbaruiTombolBagikan() {
-        btnBagikan.setVisibility(terakhirEksporUri.isEmpty() ? View.GONE : View.VISIBLE);
-        if (!terakhirEksporNama.isEmpty()) {
-            btnBagikan.setText("Bagikan: " + terakhirEksporNama);
+    private void bagikanFileAktif() {
+        if (fileAktifUri.isEmpty()) return;
+
+        if (!adaPerubahan()) {
+            bagikanFile(Uri.parse(fileAktifUri), fileAktifNama);
+            return;
         }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Simpan dulu sebelum dibagikan?")
+                .setMessage("Ada perubahan yang belum masuk ke " + fileAktifNama + ".")
+                .setPositiveButton("Simpan & Bagikan", (d, w) ->
+                        simpan(MainActivity::bagikanFileAktif))
+                .setNeutralButton("Bagikan Versi Lama", (d, w) ->
+                        bagikanFile(Uri.parse(fileAktifUri), fileAktifNama))
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void bagikanFile(Uri uri, String nama) {
         try {
             Intent kirim = new Intent(Intent.ACTION_SEND);
-            kirim.setType(MIME_XLSX);
+            kirim.setType(BerkasExcel.MIME_XLSX);
             kirim.putExtra(Intent.EXTRA_STREAM, uri);
             kirim.putExtra(Intent.EXTRA_SUBJECT, nama);
             kirim.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -1691,7 +2203,7 @@ public class MainActivity extends AppCompatActivity {
         List<RiwayatEkspor.Item> daftar = riwayat.muat();
 
         if (daftar.isEmpty()) {
-            Toast.makeText(this, "Belum ada riwayat ekspor", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Belum ada riwayat file", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -1704,11 +2216,11 @@ public class MainActivity extends AppCompatActivity {
             RiwayatEkspor.Item item = daftar.get(i);
             baris[i] = item.proyek + "\n"
                     + item.jumlahTransaksi + " transaksi  •  " + formatRupiah(item.total) + "\n"
-                    + "Diekspor " + formatWaktu.format(new Date(item.waktu));
+                    + "Disimpan " + formatWaktu.format(new Date(item.waktu));
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("Riwayat Ekspor")
+                .setTitle("Riwayat File")
                 .setItems(baris, (d, which) -> tampilkanMenuRiwayat(daftar.get(which)))
                 .setNegativeButton("Tutup", null)
                 .show();
@@ -1722,7 +2234,7 @@ public class MainActivity extends AppCompatActivity {
                             Uri uri = Uri.parse(item.uri);
 
                             if (which == 0) {
-                                konfirmasiGantiData(() -> muatFileExcel(uri));
+                                konfirmasiGantiData(layar -> layar.muatFileExcel(uri));
                             } else if (which == 1) {
                                 bagikanFile(uri, item.namaFile);
                             } else {
@@ -1742,31 +2254,34 @@ public class MainActivity extends AppCompatActivity {
 
     private void simpanDraf() {
         try {
-            JSONObject root = new JSONObject();
-            root.put("versi", 2);
-            root.put("proyek", editProject.getText().toString());
-            root.put("pic", editPIC.getText().toString());
-            root.put("tanggalReimburse", editReimburseDate.getText().toString());
-            root.put("kas", editKas.getText().toString());
+            JSONObject root = isiKeJson();
+            root.put("versi", 3);
             root.put("jenis", jenisTerpilih);
-            root.put("terakhirEksporUri", terakhirEksporUri);
-            root.put("terakhirEksporNama", terakhirEksporNama);
-
-            JSONArray daftar = new JSONArray();
-            for (Transaksi t : transaksiList) {
-                JSONObject o = new JSONObject();
-                o.put("jenis", t.jenis);
-                o.put("tanggal", t.tanggal);
-                o.put("kategori", t.kategori);
-                o.put("uraian", t.uraian);
-                o.put("nominal", t.nominal);
-                o.put("foto", keJson(t.foto));
-                daftar.put(o);
-            }
-            root.put("transaksi", daftar);
-
-            root.put("fotoUmum", keJson(fotoUmum));
             root.put("fotoForm", keJson(fotoForm));
+
+            // Isian form yang belum ditambahkan ke daftar.
+            Object kategori = spinnerKategori.getSelectedItem();
+            JSONObject form = new JSONObject();
+            form.put("tanggal", editPurchaseDate.getText().toString());
+            form.put("uraian", editUraian.getText().toString());
+            form.put("nominal", editNominal.getText().toString());
+            form.put("kategori", kategori == null ? "" : kategori.toString());
+            form.put("editIndex", editIndex);
+            root.put("form", form);
+
+            // File yang sedang dibuka.
+            JSONObject file = new JSONObject();
+            file.put("uri", fileAktifUri);
+            file.put("nama", fileAktifNama);
+            file.put("sidik", fileAktifSidik);
+            file.put("isiTersimpan", isiTersimpan);
+            file.put("peringatan", keJson(peringatanFile));
+            JSONObject sel = new JSONObject();
+            for (Map.Entry<String, Map<String, Object>> e : selLain.entrySet()) {
+                sel.put(e.getKey(), new JSONObject(e.getValue()));
+            }
+            file.put("selLain", sel);
+            root.put("file", file);
 
             byte[] isi = root.toString().getBytes(StandardCharsets.UTF_8);
 
@@ -1783,6 +2298,30 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             Log.w(TAG, "Gagal menyimpan draf", e);
         }
+    }
+
+    /** Data reimbursement di layar: yang masuk ke file Excel saat disimpan. */
+    private JSONObject isiKeJson() throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("proyek", editProject.getText().toString().trim());
+        root.put("pic", editPIC.getText().toString().trim());
+        root.put("tanggalReimburse", editReimburseDate.getText().toString());
+        root.put("kas", editKas.getText().toString());
+
+        JSONArray daftar = new JSONArray();
+        for (Transaksi t : transaksiList) {
+            JSONObject o = new JSONObject();
+            o.put("jenis", t.jenis);
+            o.put("tanggal", t.tanggal);
+            o.put("kategori", t.kategori);
+            o.put("uraian", t.uraian);
+            o.put("nominal", t.nominal);
+            o.put("foto", keJson(t.foto));
+            daftar.put(o);
+        }
+        root.put("transaksi", daftar);
+        root.put("fotoUmum", keJson(fotoUmum));
+        return root;
     }
 
     private void muatDraf() {
@@ -1806,11 +2345,21 @@ public class MainActivity extends AppCompatActivity {
             double kas = parseAngka(root.optString("kas"));
             editKas.setText(kas > 0 ? angkaUntukInput(kas) : "");
 
-            jenisTerpilih = root.optString("jenis", "Material");
-            perbaruiKategori(null);
+            JSONObject form = root.optJSONObject("form");
+            if (form == null) form = new JSONObject();
 
-            terakhirEksporUri = root.optString("terakhirEksporUri", "");
-            terakhirEksporNama = root.optString("terakhirEksporNama", "");
+            jenisTerpilih = root.optString("jenis", "Material");
+            perbaruiKategori(form.optString("kategori"));
+
+            JSONObject fileAktif = root.optJSONObject("file");
+            if (fileAktif != null) {
+                fileAktifUri = fileAktif.optString("uri");
+                fileAktifNama = fileAktif.optString("nama");
+                fileAktifSidik = fileAktif.optString("sidik");
+                isiTersimpan = fileAktif.optString("isiTersimpan");
+                peringatanFile = dariJson(fileAktif.optJSONArray("peringatan"));
+                selLain = selDariJson(fileAktif.optJSONObject("selLain"));
+            }
 
             transaksiList.clear();
             JSONArray daftar = root.optJSONArray("transaksi");
@@ -1833,9 +2382,26 @@ public class MainActivity extends AppCompatActivity {
             fotoForm.clear();
             fotoForm.addAll(dariJson(root.optJSONArray("fotoForm")));
 
+            // Lanjutkan form yang belum sempat ditambahkan, termasuk jika
+            // sedang mengedit. Tanpa ini fotonya terbawa ke transaksi lain.
+            editPurchaseDate.setText(form.optString("tanggal"));
+            editUraian.setText(form.optString("uraian"));
+            editNominal.setText(form.optString("nominal"));
+
+            int index = form.optInt("editIndex", -1);
+            if (index >= 0 && index < transaksiList.size()) {
+                editIndex = index;
+                btnTambahTransaksi.setText("✓  Simpan Perubahan");
+                btnBatalEdit.setVisibility(View.VISIBLE);
+            }
+
             migrasiFotoVersiLama(root);
         } catch (Exception e) {
             Log.w(TAG, "Draf rusak, mulai dari kosong", e);
+            drafRusak = true;
+            if (!file.renameTo(new File(getFilesDir(), "draft_rusak.json"))) {
+                Log.w(TAG, "Draf rusak tidak bisa dipisahkan");
+            }
             editKas.setText(angkaUntukInput(pengaturan.kasDefault()));
         }
     }
@@ -1856,20 +2422,28 @@ public class MainActivity extends AppCompatActivity {
         executor.execute(() -> {
             List<String> hasil = new ArrayList<>();
 
-            for (String nama : lama) {
+            for (String namaLama : lama) {
+                String nama = FotoHelper.namaBaru();
+                fotoDiproses.add(nama);
                 try {
-                    hasil.add(FotoHelper.kompresFile(new File(folderLama, nama), folderFoto()));
+                    FotoHelper.kompresFile(new File(folderLama, namaLama), fileFoto(nama));
+                    hasil.add(nama);
                 } catch (Throwable t) {
-                    Log.w(TAG, "Migrasi foto lama dilewati: " + nama, t);
+                    Log.w(TAG, "Migrasi foto lama dilewati: " + namaLama, t);
+                    fotoDiproses.remove(nama);
                 }
             }
 
             for (String uri : uris) {
+                String nama = FotoHelper.namaBaru();
+                fotoDiproses.add(nama);
                 try (InputStream input = getContentResolver().openInputStream(Uri.parse(uri))) {
-                    if (input == null) continue;
-                    hasil.add(FotoHelper.simpanTerkompres(input, getCacheDir(), folderFoto()));
+                    if (input == null) throw new Exception("Foto tidak dapat dibaca.");
+                    FotoHelper.simpanTerkompres(input, getCacheDir(), fileFoto(nama));
+                    hasil.add(nama);
                 } catch (Throwable t) {
                     Log.w(TAG, "Migrasi foto galeri dilewati: " + uri, t);
+                    fotoDiproses.remove(nama);
                 }
             }
 
@@ -1877,22 +2451,26 @@ public class MainActivity extends AppCompatActivity {
             if (sisa != null) for (File f : sisa) f.delete();
             folderLama.delete();
 
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                fotoUmum.addAll(hasil);
-                perbaruiJumlahFoto();
-                simpanDraf();
+            diLayar(layar -> {
+                layar.fotoUmum.addAll(hasil);
+                fotoDiproses.removeAll(hasil);
+                layar.perbaruiJumlahFoto();
+                layar.simpanDraf();
             });
         });
     }
 
     private void konfirmasiMulaiBaru() {
+        if (adaIsi() && adaPerubahan()) {
+            konfirmasiGantiData(MainActivity::mulaiBaru);
+            return;
+        }
+
         new AlertDialog.Builder(this)
                 .setTitle("Mulai reimbursement baru?")
-                .setMessage("Semua data di layar (proyek, transaksi, dan foto bon) "
-                        + "akan dikosongkan. File Excel yang sudah diekspor dan "
-                        + "riwayat ekspor tidak terpengaruh.")
-                .setPositiveButton("Kosongkan", (d, w) -> mulaiBaru())
+                .setMessage("Layar akan dikosongkan. File Excel yang sudah disimpan "
+                        + "dan riwayat file tidak terpengaruh.")
+                .setPositiveButton("Mulai Baru", (d, w) -> mulaiBaru())
                 .setNegativeButton("Batal", null)
                 .show();
     }
@@ -1909,6 +2487,13 @@ public class MainActivity extends AppCompatActivity {
         transaksiList.clear();
         fotoUmum.clear();
         pilihJenis("Material");
+
+        fileAktifUri = "";
+        fileAktifNama = "";
+        fileAktifSidik = "";
+        isiTersimpan = "";
+        selLain = new LinkedHashMap<>();
+        peringatanFile = new ArrayList<>();
 
         perbaruiJumlahFoto();
         perbaruiRekap();
@@ -2142,14 +2727,22 @@ public class MainActivity extends AppCompatActivity {
         return hasil;
     }
 
-    private static void salinKeFile(InputStream input, File tujuan) throws Exception {
-        try (OutputStream output = new FileOutputStream(tujuan)) {
-            byte[] buffer = new byte[8192];
-            int jumlah;
-            while ((jumlah = input.read(buffer)) != -1) {
-                output.write(buffer, 0, jumlah);
+    private static Map<String, Map<String, Object>> selDariJson(JSONObject json)
+            throws Exception {
+        Map<String, Map<String, Object>> hasil = new LinkedHashMap<>();
+        if (json == null) return hasil;
+
+        for (Iterator<String> sheet = json.keys(); sheet.hasNext(); ) {
+            String nama = sheet.next();
+            JSONObject isi = json.getJSONObject(nama);
+            Map<String, Object> sel = new LinkedHashMap<>();
+            for (Iterator<String> it = isi.keys(); it.hasNext(); ) {
+                String alamat = it.next();
+                sel.put(alamat, isi.get(alamat));
             }
+            hasil.put(nama, sel);
         }
+        return hasil;
     }
 
     private static byte[] bacaFile(File file) throws Exception {

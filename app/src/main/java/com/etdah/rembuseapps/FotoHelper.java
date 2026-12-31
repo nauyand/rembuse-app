@@ -29,20 +29,19 @@ public final class FotoHelper {
     private FotoHelper() {
     }
 
-    /**
-     * Membaca foto dari stream, memperbaiki rotasi, mengompres,
-     * lalu menyimpannya ke folderTujuan.
-     *
-     * @return nama file hasil (bukan path lengkap).
-     */
-    public static String simpanTerkompres(
+    /** Nama file untuk foto baru. Bisa dipesan sebelum fotonya selesai diproses. */
+    public static String namaBaru() {
+        return "bon_" + UUID.randomUUID() + ".jpg";
+    }
+
+    /** Membaca foto dari stream, memperbaiki rotasi, mengompres, lalu menyimpannya. */
+    public static void simpanTerkompres(
             InputStream input,
             File folderSementara,
-            File folderTujuan
+            File tujuan
     ) throws Exception {
 
         if (!folderSementara.exists()) folderSementara.mkdirs();
-        if (!folderTujuan.exists()) folderTujuan.mkdirs();
 
         File sementara = new File(folderSementara,
                 "foto_masuk_" + UUID.randomUUID() + ".tmp");
@@ -56,15 +55,16 @@ public final class FotoHelper {
                 }
             }
 
-            return kompresFile(sementara, folderTujuan);
+            kompresFile(sementara, tujuan);
         } finally {
             sementara.delete();
         }
     }
 
     /** Sama seperti simpanTerkompres, tetapi sumbernya file di disk. */
-    public static String kompresFile(File sumber, File folderTujuan) throws Exception {
-        if (!folderTujuan.exists()) folderTujuan.mkdirs();
+    public static void kompresFile(File sumber, File tujuan) throws Exception {
+        File folderTujuan = tujuan.getParentFile();
+        if (folderTujuan != null && !folderTujuan.exists()) folderTujuan.mkdirs();
 
         // 1. Baca ukuran asli tanpa memuat gambar ke memori.
         BitmapFactory.Options batas = new BitmapFactory.Options();
@@ -110,19 +110,25 @@ public final class FotoHelper {
             }
         }
 
-        // 4. Simpan sebagai JPEG.
-        String nama = "bon_" + UUID.randomUUID() + ".jpg";
-        File tujuan = new File(folderTujuan, nama);
+        // 4. Simpan sebagai JPEG. Ditulis ke file sementara dulu supaya
+        //    file tujuan tidak pernah berisi foto yang setengah jadi.
+        File sementara = new File(folderTujuan, tujuan.getName() + ".tmp");
 
-        try (OutputStream output = new FileOutputStream(tujuan)) {
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, KUALITAS, output)) {
-                throw new Exception("Gagal mengompres foto.");
+        try {
+            try (OutputStream output = new FileOutputStream(sementara)) {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, KUALITAS, output)) {
+                    throw new Exception("Gagal mengompres foto.");
+                }
+            } finally {
+                bitmap.recycle();
+            }
+
+            if (!sementara.renameTo(tujuan)) {
+                throw new Exception("Foto tidak bisa disimpan ke memori aplikasi.");
             }
         } finally {
-            bitmap.recycle();
+            sementara.delete();
         }
-
-        return nama;
     }
 
     /**
@@ -130,7 +136,7 @@ public final class FotoHelper {
      * disalin apa adanya (agar kualitas tidak turun karena dikompres
      * berulang kali). Jika masih besar, dikompres.
      */
-    public static String simpanDariFile(File sumber, File folderTujuan) throws Exception {
+    public static void simpanDariFile(File sumber, File tujuan) throws Exception {
         BitmapFactory.Options batas = new BitmapFactory.Options();
         batas.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(sumber.getAbsolutePath(), batas);
@@ -139,28 +145,27 @@ public final class FotoHelper {
             throw new Exception("File bukan gambar yang didukung.");
         }
 
+        // Selain JPEG/PNG (misalnya GIF) harus diubah ke JPEG dulu.
+        boolean formatCocok = "image/jpeg".equals(batas.outMimeType)
+                || "image/png".equals(batas.outMimeType);
         boolean sudahKecil = Math.max(batas.outWidth, batas.outHeight) <= SISI_MAKS
                 && sumber.length() <= 800 * 1024;
 
-        if (!sudahKecil) {
-            return kompresFile(sumber, folderTujuan);
+        if (!formatCocok || !sudahKecil) {
+            kompresFile(sumber, tujuan);
+            return;
         }
 
-        if (!folderTujuan.exists()) folderTujuan.mkdirs();
-
-        String ekstensi = "image/png".equals(batas.outMimeType) ? ".png" : ".jpg";
-        String nama = "bon_" + UUID.randomUUID() + ekstensi;
-
+        // Format asli (JPEG/PNG) dikenali dari isinya saat diekspor,
+        // bukan dari nama filenya.
         try (InputStream input = new java.io.FileInputStream(sumber);
-             OutputStream output = new FileOutputStream(new File(folderTujuan, nama))) {
+             OutputStream output = new FileOutputStream(tujuan)) {
             byte[] buffer = new byte[8192];
             int jumlah;
             while ((jumlah = input.read(buffer)) != -1) {
                 output.write(buffer, 0, jumlah);
             }
         }
-
-        return nama;
     }
 
     /** Lebar dan tinggi gambar tanpa memuatnya ke memori. */

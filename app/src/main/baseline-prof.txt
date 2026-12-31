@@ -1,0 +1,4 @@
+# Kode yang dikompilasi lebih awal saat dipasang, supaya layar pertama dan
+# animasi pertama tidak tersendat.
+HSPLcom/etdah/rembuseapps/**->**(**)**
+Lcom/etdah/rembuseapps/**;

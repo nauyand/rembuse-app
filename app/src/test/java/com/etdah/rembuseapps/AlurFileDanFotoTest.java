@@ -442,6 +442,127 @@ public class AlurFileDanFotoTest {
     }
 
     // =====================================================================
+    // Preview, cara pakai, dan tampilan
+    // =====================================================================
+
+    @Test
+    public void previewSamaDenganFileYangDisimpanDanTidakIkutMenyimpan() throws Exception {
+        tambah("Semen", "50000", foto());
+        ((ViewGroup) cari(R.id.pilihanJenis)).getChildAt(1).performClick();
+        tambah("Tukang cat", "20000", null);
+
+        klik(R.id.btnPreview);
+        tungguSelesai();
+        String resume = isiPreview(0);
+        String rincian = isiPreview(1);
+        String lampiran = isiPreview(2);
+        assertEquals("Preview tidak boleh menyimpan", 0, media.daftar.size());
+
+        assertTrue(resume, resume.contains("Proyek A"));
+        assertTrue(resume, resume.contains("Material 50.000. Jasa 20.000. Operasional 0."));
+        assertTrue(resume, resume.contains("Total 70.000. Kas 3.000.000. Saldo 2.930.000"));
+        assertTrue(rincian, rincian.contains("Semen 50.000."));
+        assertTrue(rincian, rincian.contains("Tukang cat 20.000."));
+        assertTrue(lampiran, lampiran.contains("Bon Material no. 1 | Semen"));
+
+        // Tombol Simpan di layar Preview menyimpan data yang sama.
+        klik(R.id.btnPreviewSimpan);
+        tombol(AlertDialog.BUTTON_POSITIVE);
+        tungguSelesai();
+        try (InputStream in = new FileInputStream(satuSatunya())) {
+            assertEquals("Tukang cat", ExcelHelper.readCell(in, "Rincian", "E43"));
+        }
+    }
+
+    @Test
+    public void caraPakaiMunculSekaliSajaSaatBaruDipasang() {
+        assertTrue(cari(R.id.panduanAwal).isShown());
+        klik(R.id.btnPanduanMulai);
+        klik(R.id.btnLangkahLanjut);
+        assertEquals("Langkah 2 dari 6", isi(R.id.txtLangkah));
+
+        // Layar diputar: tetap di langkah yang sama.
+        kendali.recreate();
+        assertEquals("Langkah 2 dari 6", isi(R.id.txtLangkah));
+
+        // Tombol kembali HP mundur satu langkah, lalu menutup.
+        for (int i = 0; i < 3; i++) kembali();
+        assertFalse(cari(R.id.panduanAwal).isShown());
+        assertFalse(cari(R.id.panduanLangkah).isShown());
+
+        kendali.pause().stop().destroy();
+        kendali = Robolectric.buildActivity(MainActivity.class).setup();
+        assertFalse(cari(R.id.panduanAwal).isShown());
+    }
+
+    @Test
+    public void saringanDaftarHanyaMenampilkanYangCocok() throws Exception {
+        tambah("Semen", "50000", foto());
+        tambah("Pasir", "20000", null);
+        ViewGroup saringan = cari(R.id.barisFilter);
+
+        saringan.getChildAt(4).performClick();   // Ada bon
+        assertTrue(daftar(), daftar().startsWith("1 dari 2 transaksi"));
+        assertTrue(daftar(), daftar().contains("Semen"));
+        saringan.getChildAt(5).performClick();   // Belum ada bon
+        assertFalse(daftar(), daftar().contains("Semen"));
+        assertTrue(daftar(), daftar().contains("Pasir"));
+
+        // Yang diketuk tetap transaksi yang benar walau urutannya berbeda.
+        ketukTransaksi(0, 0);
+        assertEquals("Pasir", isi(R.id.editUraian));
+        teks(R.id.editUraian, "Pasir urug");
+        klik(R.id.btnTambahTransaksi);
+        saringan.getChildAt(0).performClick();
+        assertTrue(daftar(), daftar().startsWith("2 transaksi"));
+        assertTrue(daftar(), daftar().contains("Pasir urug\nRp20.000"));
+    }
+
+    @Test
+    public void dataKegiatanKosongDimintaDuluSebelumMenyimpan() throws Exception {
+        tambah("Semen", "50000", null);
+        teks(R.id.editPIC, "");
+        klik(R.id.nav_file);
+        klik(R.id.btnSimpan);
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+
+        assertEquals(0, media.daftar.size());
+        assertTrue(cari(R.id.editPIC).isShown());
+        assertNotNull(((EditText) cari(R.id.editPIC)).getError());
+    }
+
+    @Test
+    public void mintaKecepatanLayarTertinggiDenganResolusiYangSama() {
+        android.view.Display layar = kendali.get().getWindowManager().getDefaultDisplay();
+        int w = layar.getMode().getPhysicalWidth();
+        int h = layar.getMode().getPhysicalHeight();
+        org.robolectric.shadows.ShadowDisplayManager.setSupportedModes(layar.getDisplayId(),
+                mode(layar.getMode().getModeId(), w, h, 60f),
+                mode(8, w, h, 120f), mode(9, w / 2, h / 2, 144f));
+
+        kendali.pause().resume();
+
+        assertEquals(8, kendali.get().getWindow().getAttributes().preferredDisplayModeId);
+    }
+
+    private static android.view.Display.Mode mode(int id, int w, int h, float hz) {
+        return org.robolectric.shadows.ShadowDisplayManager.ModeBuilder.modeBuilder(id)
+                .setWidth(w).setHeight(h).setRefreshRate(hz).build();
+    }
+
+    /** Isi satu sheet di layar Preview, seperti yang dibacakan pembaca layar. */
+    private String isiPreview(int sheet) {
+        ((ViewGroup) cari(R.id.tabSheet)).getChildAt(sheet).performClick();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        return ((ViewGroup) cari(R.id.kertas)).getChildAt(0).getContentDescription().toString();
+    }
+
+    private void kembali() {
+        kendali.get().getOnBackPressedDispatcher().onBackPressed();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+    }
+
+    // =====================================================================
     // Alat bantu
     // =====================================================================
 
@@ -490,18 +611,17 @@ public class AlurFileDanFotoTest {
     /** Teks daftar transaksi di tab Rekap (spasi "Rp 50.000" dirapikan). */
     private String daftar() {
         ViewGroup grup = cari(R.id.listTransaksi);
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(isi(R.id.txtDaftarTransaksi)).append('\n');
         for (int i = 0; i < grup.getChildCount(); i++) {
-            if (grup.getChildAt(i) instanceof TextView) {
-                sb.append(((TextView) grup.getChildAt(i)).getText()).append('\n');
-            }
+            sb.append(grup.getChildAt(i).getContentDescription()).append('\n');
         }
         return sb.toString().replaceAll("Rp[\\s\\u00a0]*", "Rp");
     }
 
+    /** Mengetuk transaksi lalu memilih menu Edit (0) atau Hapus (1). */
     private void ketukTransaksi(int index, int pilihan) {
         ViewGroup grup = cari(R.id.listTransaksi);
-        grup.getChildAt(2 + index * 2).performClick();
+        grup.getChildAt(index).performClick();
         AlertDialog menu = dialog();
         menu.getListView().performItemClick(null, pilihan, pilihan);
         shadowOf(Looper.getMainLooper()).idle();

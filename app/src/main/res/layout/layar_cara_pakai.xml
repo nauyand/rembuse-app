@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false">
+
+    <com.etdah.rembuseapps.ui.LatarView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:varian="2" />
+
+    <!-- Halaman awal: daftar enam langkah. -->
+    <ScrollView
+        android:id="@+id/panduanAwal"
+        style="@style/Rembuse.Halaman">
+
+        <LinearLayout
+            android:id="@+id/isiPanduanAwal"
+            style="@style/Rembuse.IsiHalaman">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:gravity="top">
+
+                <ImageView
+                    android:layout_width="114dp"
+                    android:layout_height="81dp"
+                    android:contentDescription="Logo Axius"
+                    android:src="@drawable/logo_axius_lengkap" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <com.etdah.rembuseapps.ui.PanelKaca
+                    android:id="@+id/btnPanduanTutup"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:clickable="true"
+                    android:contentDescription="Tutup cara pakai"
+                    android:focusable="true"
+                    android:gravity="center"
+                    app:pekatAtas="0.82"
+                    app:pekatBawah="0.6"
+                    app:radius="23dp"
+                    app:tebal="6dp">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tutup" />
+                </com.etdah.rembuseapps.ui.PanelKaca>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Rembuse.Teks.Judul"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:letterSpacing="-0.02"
+                    android:text="Cara pakai Rembuse"
+                    android:textSize="31sp" />
+
+                <TextView
+                    style="@style/Rembuse.Teks"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Dari uang kas sampai file Excel siap kirim, cukup enam langkah."
+                    android:textSize="17sp" />
+            </LinearLayout>
+
+            <com.etdah.rembuseapps.ui.PanelKaca
+                android:id="@+id/daftarLangkah"
+                style="@style/Rembuse.Panel"
+                android:layout_marginTop="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="6dp"
+                app:pekatAtas="0.72"
+                app:pekatBawah="0.5"
+                app:radius="28dp" />
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                android:id="@+id/btnPanduanMulai"
+                style="@style/Rembuse.Tombol.Utama"
+                android:layout_marginTop="24dp"
+                android:text="Mulai dari langkah pertama" />
+
+            <TextView
+                style="@style/Rembuse.Teks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/catatan_putih"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:padding="10dp"
+                android:text="Bisa dibuka lagi kapan saja lewat tombol tanda tanya di kanan atas."
+                android:textSize="14sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!--
+        Halaman langkah: gambar contoh di atas, penjelasan di bawah. Tombolnya
+        selalu terlihat; di layar pendek, penjelasannya yang bisa digulir.
+    -->
+    <LinearLayout
+        android:id="@+id/panduanLangkah"
+        style="@style/Rembuse.IsiHalaman"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:gravity="center_vertical">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txtLangkah"
+                    style="@style/Rembuse.Teks"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jakarta_tebal"
+                    tools:text="Langkah 1 dari 6" />
+
+                <com.etdah.rembuseapps.ui.JejakLangkah
+                    android:id="@+id/jejakLangkah"
+                    android:layout_width="match_parent"
+                    android:layout_height="7dp"
+                    android:layout_marginTop="8dp" />
+            </LinearLayout>
+
+            <com.etdah.rembuseapps.ui.PanelKaca
+                android:id="@+id/btnLangkahTutup"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:clickable="true"
+                android:contentDescription="Tutup cara pakai"
+                android:focusable="true"
+                android:gravity="center"
+                app:pekatAtas="0.82"
+                app:pekatBawah="0.6"
+                app:radius="23dp"
+                app:tebal="6dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_tutup" />
+            </com.etdah.rembuseapps.ui.PanelKaca>
+        </LinearLayout>
+
+        <com.etdah.rembuseapps.ui.MuatGambar
+            android:id="@+id/gambarLangkah"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="22dp"
+            android:layout_weight="1"
+            android:clipChildren="false" />
+
+        <com.etdah.rembuseapps.ui.PanelKaca
+            android:id="@+id/kartuLangkah"
+            style="@style/Rembuse.Panel"
+            android:layout_marginTop="0dp"
+            android:paddingLeft="18dp"
+            android:paddingTop="20dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="26dp"
+            app:pekatAtas="0.82"
+            app:pekatBawah="0.62"
+            app:radius="32dp">
+
+            <ScrollView
+                android:id="@+id/gulirLangkah"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fadingEdgeLength="28dp"
+                android:requiresFadingEdge="vertical"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/teksLangkah"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/judulLangkah"
+                        style="@style/Rembuse.Teks.Judul"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
+                        android:letterSpacing="-0.02"
+                        android:textSize="26sp"
+                        tools:text="Isi data kegiatan" />
+
+                    <LinearLayout
+                        android:id="@+id/poinLangkah"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/catatanLangkah"
+                        style="@style/Rembuse.Teks.Redup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:lineSpacingExtra="3dp"
+                        tools:text="Cukup sekali di awal laporan." />
+                </LinearLayout>
+            </ScrollView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:clipChildren="false">
+
+                <com.etdah.rembuseapps.ui.TombolKaca
+                    android:id="@+id/btnLangkahKembali"
+                    style="@style/Rembuse.Tombol.Garis"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:minHeight="56dp"
+                    android:text="Kembali"
+                    app:radius="22dp" />
+
+                <com.etdah.rembuseapps.ui.TombolKaca
+                    android:id="@+id/btnLangkahLanjut"
+                    style="@style/Rembuse.Tombol.Utama"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1.6"
+                    android:text="Lanjut" />
+            </LinearLayout>
+        </com.etdah.rembuseapps.ui.PanelKaca>
+    </LinearLayout>
+</FrameLayout>

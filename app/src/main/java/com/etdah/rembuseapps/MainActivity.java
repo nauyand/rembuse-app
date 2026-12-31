@@ -7,35 +7,59 @@ import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.SystemBarStyle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.badge.BadgeDrawable;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.etdah.rembuseapps.ui.AngkaView;
+import com.etdah.rembuseapps.ui.BarisTransaksiView;
+import com.etdah.rembuseapps.ui.ChipKaca;
+import com.etdah.rembuseapps.ui.FotoView;
+import com.etdah.rembuseapps.ui.Gaya;
+import com.etdah.rembuseapps.ui.Gerak;
+import com.etdah.rembuseapps.ui.KepalaView;
+import com.etdah.rembuseapps.ui.LayarCaraPakai;
+import com.etdah.rembuseapps.ui.LayarCepat;
+import com.etdah.rembuseapps.ui.LayarPreview;
+import com.etdah.rembuseapps.ui.PengukurFps;
+import com.etdah.rembuseapps.ui.PesanView;
+import com.etdah.rembuseapps.ui.PilihanGeser;
+import com.etdah.rembuseapps.ui.RingkasanView;
+import com.etdah.rembuseapps.ui.TombolKaca;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -51,6 +75,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -84,6 +109,10 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String KEY_TUJUAN_FOTO = "tujuanFoto";
     private static final String KEY_HALAMAN = "halaman";
+    private static final String KEY_FILTER = "filter";
+    private static final String KEY_AKTIVITAS_TERBUKA = "aktivitasTerbuka";
+    private static final String KEY_PREVIEW = "preview";
+    private static final String KEY_CARA_PAKAI = "caraPakai";
 
     private static final String TUJUAN_FORM = "form";
     private static final String TUJUAN_UMUM = "umum";
@@ -92,9 +121,15 @@ public class MainActivity extends AppCompatActivity {
     private static final Pattern POLA_KETERANGAN_BON =
             Pattern.compile("^Bon (Material|Jasa|Operasional) no\\.\\s*(\\d+)");
 
-    private static final String[] PILIHAN_FILTER = {
-            "Semua jenis", "Material", "Jasa", "Operasional", "Ada bon", "Tanpa bon"
+    /** Urutan menu bawah dan halamannya, dari kiri ke kanan. */
+    private static final int[] MENU = {R.id.nav_input, R.id.nav_rekap, R.id.nav_file};
+    private static final int[] HALAMAN = {
+            R.id.halamanInput, R.id.halamanRekap, R.id.halamanFile
     };
+    private static final int[] ISI_HALAMAN = {R.id.isiInput, R.id.isiRekap, R.id.isiFile};
+
+    private static final List<String> JENIS =
+            Arrays.asList("Material", "Jasa", "Operasional");
 
     private static final String[] PILIHAN_URUT = {
             "Urutan input", "Tanggal terbaru", "Tanggal terlama",
@@ -158,18 +193,35 @@ public class MainActivity extends AppCompatActivity {
     private EditText editProject, editPIC, editKas;
     private EditText editReimburseDate, editPurchaseDate;
     private EditText editUraian, editNominal;
-    private Spinner spinnerKategori, spinnerFilter, spinnerUrut;
-    private TextView txtJenisTerpilih, txtFotoForm;
-    private TextView txtTotalSemua, txtSaldo;
+    private Spinner spinnerKategori, spinnerUrut;
+    private TextView txtJenisTerpilih, txtFotoForm, labelSaldo;
+    private AngkaView txtTotalSemua, txtSaldo;
     private TextView txtDaftarTransaksi, txtStatus, txtJumlahFoto, txtFileAktif;
     private LinearLayout listTransaksi;
     private RingkasanView ringkasanView;
-    private TextView txtNamaPerusahaan;
-    private ScrollView scrollUtama;
-    private BottomNavigationView navigasiBawah;
-    private View halamanInput, halamanRekap, halamanFile;
-    private Button btnMaterial, btnJasa, btnOperasional;
-    private Button btnTambahTransaksi, btnBatalEdit, btnBagikan;
+    private FotoView fotoFormView;
+    private PilihanGeser navigasiBawah, pilihanJenis;
+    private TombolKaca btnTambahTransaksi;
+    private View btnBatalEdit;
+    private PesanView pesan;
+    private LayarPreview preview;
+    private LayarCaraPakai caraPakai;
+    private OnBackPressedCallback tombolKembali;
+
+    /** Tampilan tiap transaksi disimpan supaya tidak dibuat ulang terus. */
+    private final Map<Transaksi, BarisTransaksiView> barisTransaksi = new IdentityHashMap<>();
+
+    /** Saringan daftar di tab Rekap (urutan chip). */
+    private int filterAktif;
+
+    /** true jika kolom data kegiatan sedang terbuka untuk diubah. */
+    private boolean aktivitasTerbuka;
+
+    /** Permintaan Preview terakhir; hasil dari permintaan lama diabaikan. */
+    private int nomorPreview;
+
+    private final Handler penunda = new Handler(Looper.getMainLooper());
+    private final Runnable perbaruiFileNanti = this::perbaruiInfoFile;
 
     // ---------- Data ----------
     private String jenisTerpilih = "Material";
@@ -213,7 +265,7 @@ public class MainActivity extends AppCompatActivity {
     private RiwayatEkspor riwayat;
     private Pengaturan pengaturan;
 
-    /** Tab yang sedang tampil (id item menu navigasi). */
+    /** Tab yang sedang tampil (id menu bawah). */
     private int halamanAktif;
 
     private ActivityResultLauncher<String[]> reopenExcelPicker;
@@ -230,6 +282,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Isi layar sampai ke balik jam HP; tulisan jamnya selalu gelap.
+        EdgeToEdge.enable(this,
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
@@ -240,11 +296,12 @@ public class MainActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             tujuanFoto = savedInstanceState.getString(KEY_TUJUAN_FOTO, TUJUAN_FORM);
             halamanAktif = savedInstanceState.getInt(KEY_HALAMAN, R.id.nav_input);
+            filterAktif = savedInstanceState.getInt(KEY_FILTER, 0);
         }
 
+        boolean baruDipasang = !new File(getFilesDir(), DRAFT_FILE).exists();
+
         hubungkanKomponen();
-        aturNavigasi();
-        terapkanNamaPerusahaan();
         daftarkanLauncher();
         aturTombol();
         aturPemilihTanggal();
@@ -256,14 +313,22 @@ public class MainActivity extends AppCompatActivity {
 
         // Format ribuan otomatis (150000 -> 150.000).
         editNominal.addTextChangedListener(new FormatRibuan(editNominal, null));
-        editKas.addTextChangedListener(new FormatRibuan(editKas, this::perbaruiRekap));
+        editKas.addTextChangedListener(new FormatRibuan(editKas, this::kasBerubah));
 
         if (!drafRusak) bersihkanFotoTakTerpakai();
 
+        aturNavigasi();
+        aturJarakLayar();
         perbaruiTombolJenis();
         perbaruiFotoForm();
         perbaruiJumlahFoto();
         perbaruiRekap();
+
+        aktivitasTerbuka = savedInstanceState != null
+                ? savedInstanceState.getBoolean(KEY_AKTIVITAS_TERBUKA)
+                : !aktivitasLengkap();
+        tampilkanAktivitas();
+        aturLapisan(savedInstanceState, baruDipasang);
     }
 
     /** Dijalankan setelah isian layar dipulihkan Android. */
@@ -272,6 +337,7 @@ public class MainActivity extends AppCompatActivity {
         super.onPostCreate(savedInstanceState);
 
         layarAktif = this;
+        perbaruiRingkasanAktivitas();
         tampilkanPekerjaan();
         if (fotoDiproses.isEmpty()) periksaFotoHilang();
 
@@ -281,7 +347,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // Dikerjakan di sini supaya ikut berlaku setelah layar dipindah
+        // atau pengaturan layar HP diubah.
+        LayarCepat.minta(this);
+        ((PengukurFps) findViewById(R.id.pengukurFps)).setAktif(pengaturan.tampilkanFps());
+    }
+
+    @Override
     protected void onDestroy() {
+        penunda.removeCallbacksAndMessages(null);
         if (layarAktif == this) layarAktif = null;
         if (dialogPekerjaan != null) dialogPekerjaan.dismiss();
         super.onDestroy();
@@ -292,11 +368,16 @@ public class MainActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
         outState.putString(KEY_TUJUAN_FOTO, tujuanFoto);
         outState.putInt(KEY_HALAMAN, halamanAktif);
+        outState.putInt(KEY_FILTER, filterAktif);
+        outState.putBoolean(KEY_AKTIVITAS_TERBUKA, aktivitasTerbuka);
+        outState.putBoolean(KEY_PREVIEW, preview.terbuka());
+        outState.putInt(KEY_CARA_PAKAI, caraPakai.terbuka() ? caraPakai.langkah() : -1);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        ((PengukurFps) findViewById(R.id.pengukurFps)).setAktif(false);
         simpanDraf();
     }
 
@@ -314,7 +395,6 @@ public class MainActivity extends AppCompatActivity {
         editNominal = findViewById(R.id.editNominal);
 
         spinnerKategori = findViewById(R.id.spinnerKategori);
-        spinnerFilter = findViewById(R.id.spinnerFilter);
         spinnerUrut = findViewById(R.id.spinnerUrut);
 
         txtJenisTerpilih = findViewById(R.id.txtJenisTerpilih);
@@ -327,19 +407,20 @@ public class MainActivity extends AppCompatActivity {
         txtFileAktif = findViewById(R.id.txtFileAktif);
         listTransaksi = findViewById(R.id.listTransaksi);
         ringkasanView = findViewById(R.id.ringkasanView);
-        txtNamaPerusahaan = findViewById(R.id.txtNamaPerusahaan);
-        scrollUtama = findViewById(R.id.scrollUtama);
-        navigasiBawah = findViewById(R.id.navigasiBawah);
-        halamanInput = findViewById(R.id.halamanInput);
-        halamanRekap = findViewById(R.id.halamanRekap);
-        halamanFile = findViewById(R.id.halamanFile);
+        // Teks panjang turun ke baris berikutnya, tetapi Enter pindah ke Harga.
+        editUraian.setHorizontallyScrolling(false);
+        editUraian.setMaxLines(4);
 
-        btnMaterial = findViewById(R.id.btnMaterial);
-        btnJasa = findViewById(R.id.btnJasa);
-        btnOperasional = findViewById(R.id.btnOperasional);
+        labelSaldo = findViewById(R.id.labelSaldo);
+        fotoFormView = findViewById(R.id.fotoForm);
+        navigasiBawah = findViewById(R.id.navigasiBawah);
+        pilihanJenis = findViewById(R.id.pilihanJenis);
         btnTambahTransaksi = findViewById(R.id.btnTambahTransaksi);
         btnBatalEdit = findViewById(R.id.btnBatalEdit);
-        btnBagikan = findViewById(R.id.btnBagikan);
+        pesan = findViewById(R.id.pesan);
+
+        txtSaldo.setFormat(this::formatRupiah);
+        txtTotalSemua.setFormat(this::formatRupiah);
     }
 
     private void daftarkanLauncher() {
@@ -418,7 +499,13 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnPilihFoto).setOnClickListener(v -> bukaGaleri(TUJUAN_UMUM));
         findViewById(R.id.btnHapusFoto).setOnClickListener(v -> konfirmasiHapusFotoUmum());
 
+        // Data kegiatan.
+        findViewById(R.id.btnUbahAktivitas).setOnClickListener(v -> bukaAktivitas(true));
+        findViewById(R.id.btnSelesaiAktivitas).setOnClickListener(v -> selesaiIsiAktivitas());
+
         // File.
+        findViewById(R.id.btnPreview).setOnClickListener(v -> bukaPreview());
+        findViewById(R.id.txtJumlahFoto).setOnClickListener(v -> bukaLampiranLain());
         findViewById(R.id.btnReopenExcel).setOnClickListener(v ->
                 konfirmasiGantiData(layar ->
                         layar.reopenExcelPicker.launch(new String[]{BerkasExcel.MIME_XLSX})));
@@ -426,10 +513,38 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnRiwayat).setOnClickListener(v -> tampilkanRiwayat());
         findViewById(R.id.btnSimpan).setOnClickListener(v -> simpan(null));
         findViewById(R.id.btnSimpanSebagai).setOnClickListener(v -> simpanSebagai(null));
-        btnBagikan.setOnClickListener(v -> bagikanFileAktif());
+        findViewById(R.id.btnBagikan).setOnClickListener(v -> bagikanFileAktif());
 
         findViewById(R.id.btnMulaiBaru).setOnClickListener(v -> konfirmasiMulaiBaru());
-        findViewById(R.id.btnPengaturan).setOnClickListener(v -> tampilkanPengaturan());
+
+        for (int id : ISI_HALAMAN) {
+            kepala(id).setAksi(this::bukaCaraPakai, this::tampilkanPengaturan);
+        }
+    }
+
+    private KepalaView kepala(int idIsi) {
+        return (KepalaView) ((ViewGroup) findViewById(idIsi)).getChildAt(0);
+    }
+
+    /** Pesan singkat di atas menu bawah, pengganti Toast bawaan. */
+    private void beriTahu(String teks) {
+        pesan.tampilkan(teks, PesanView.INFO, false);
+    }
+
+    private void beriTahuBerhasil(String teks) {
+        pesan.tampilkan(teks, PesanView.BERHASIL, false);
+    }
+
+    private void peringatkan(String teks) {
+        pesan.tampilkan(teks, PesanView.PERINGATAN, true);
+    }
+
+    private void tutupPapanKetik() {
+        View fokus = getCurrentFocus();
+        if (fokus == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(fokus.getWindowToken(), 0);
+        fokus.clearFocus();
     }
 
     // =====================================================================
@@ -437,60 +552,274 @@ public class MainActivity extends AppCompatActivity {
     // =====================================================================
 
     private void aturNavigasi() {
-        navigasiBawah.setOnItemSelectedListener(item -> {
-            tampilkanHalaman(item.getItemId());
-            return true;
+        navigasiBawah.setSaatPilih(index -> {
+            tutupPapanKetik();
+            tampilkanHalaman(MENU[index]);
         });
 
-        navigasiBawah.setSelectedItemId(halamanAktif);
-        tampilkanHalaman(halamanAktif);
+        int index = urutanMenu(halamanAktif);
+        halamanAktif = MENU[index];
+        navigasiBawah.pilih(index);
+        for (int i = 0; i < HALAMAN.length; i++) {
+            findViewById(HALAMAN[i]).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+
+        // Isi halaman pertama naik satu per satu saat aplikasi dibuka.
+        findViewById(R.id.wadahHalaman).post(() -> sambutHalaman(urutanMenu(halamanAktif)));
+    }
+
+    private static int urutanMenu(int idMenu) {
+        for (int i = 0; i < MENU.length; i++) if (MENU[i] == idMenu) return i;
+        return 0;
     }
 
     private void tampilkanHalaman(int idMenu) {
-        // Catatan: id resource tidak boleh dipakai di switch (AGP 8+),
-        // jadi memakai if-else.
-        if (idMenu != R.id.nav_rekap && idMenu != R.id.nav_file) {
-            idMenu = R.id.nav_input;
-        }
-
-        boolean berubah = idMenu != halamanAktif;
-        halamanAktif = idMenu;
-
-        halamanInput.setVisibility(idMenu == R.id.nav_input ? View.VISIBLE : View.GONE);
-        halamanRekap.setVisibility(idMenu == R.id.nav_rekap ? View.VISIBLE : View.GONE);
-        halamanFile.setVisibility(idMenu == R.id.nav_file ? View.VISIBLE : View.GONE);
+        int lama = urutanMenu(halamanAktif);
+        int baru = urutanMenu(idMenu);
 
         if (idMenu == R.id.nav_file) perbaruiInfoFile();
-        if (berubah) scrollUtama.scrollTo(0, 0);
+
+        if (lama == baru) {
+            // Menu yang sama diketuk lagi: kembali ke atas halaman.
+            ((ScrollView) findViewById(HALAMAN[baru])).smoothScrollTo(0, 0);
+            return;
+        }
+
+        if (lama == 0 && aktivitasTerbuka && aktivitasLengkap()) {
+            aktivitasTerbuka = false;
+            tampilkanAktivitas();
+        }
+
+        halamanAktif = MENU[baru];
+        navigasiBawah.pilih(baru);
+        ScrollView masuk = findViewById(HALAMAN[baru]);
+        masuk.scrollTo(0, 0);
+        Gerak.gantiHalaman(findViewById(HALAMAN[lama]), masuk, baru > lama ? 1 : -1);
+        sambutHalaman(baru);
+    }
+
+    /** Gerak pembuka tiap halaman: panel naik bergantian, angka berhitung. */
+    private void sambutHalaman(int index) {
+        Gerak.masukBertahap(findViewById(ISI_HALAMAN[index]));
+        kepala(ISI_HALAMAN[index]).sapa();
+        if (index == 1) {
+            txtSaldo.hitungDari(0);
+            txtTotalSemua.hitungDari(0);
+            ringkasanView.tumbuhDariAwal();
+        }
     }
 
     /** Pindah tab dari kode (misalnya saat mengedit dari halaman Rekap). */
     private void pindahHalaman(int idMenu) {
-        if (navigasiBawah.getSelectedItemId() != idMenu) {
-            navigasiBawah.setSelectedItemId(idMenu);
-        } else {
-            tampilkanHalaman(idMenu);
-        }
+        tutupLapisan();
+        tampilkanHalaman(idMenu);
     }
 
     /** Angka jumlah transaksi di ikon tab Rekap. */
     private void perbaruiBadgeRekap() {
-        BadgeDrawable badge = navigasiBawah.getOrCreateBadge(R.id.nav_rekap);
-        badge.setVisible(!transaksiList.isEmpty());
-        badge.setNumber(transaksiList.size());
-        badge.setBackgroundColor(Color.parseColor("#6741A5"));
+        ((TombolKaca) findViewById(R.id.nav_rekap)).setLencana(transaksiList.size());
+    }
+
+    // =====================================================================
+    // Jarak ke tepi layar: jam HP, tombol navigasi, dan papan ketik
+    // =====================================================================
+
+    private void aturJarakLayar() {
+        View akar = findViewById(R.id.akar);
+        pasangJarak(0, 0, 0);
+        ViewCompat.setOnApplyWindowInsetsListener(akar, (v, insets) -> {
+            Insets tepi = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            Insets ketik = insets.getInsets(WindowInsetsCompat.Type.ime());
+            akar.setPadding(tepi.left, 0, tepi.right, 0);
+            pasangJarak(tepi.top, tepi.bottom, ketik.bottom > tepi.bottom ? ketik.bottom : 0);
+            return insets;
+        });
+    }
+
+    /** @param ketik tinggi papan ketik, 0 jika tertutup */
+    private void pasangJarak(int atas, int bawah, int ketik) {
+        int menu = bawah + dp(14);
+        for (int id : ISI_HALAMAN) {
+            View isi = findViewById(id);
+            isi.setPadding(isi.getPaddingLeft(), atas + dp(14), isi.getPaddingRight(),
+                    ketik > 0 ? dp(28) : menu + dp(70 + 30));
+        }
+
+        // Halaman berhenti di atas papan ketik, jadi kolom yang sedang diisi
+        // selalu terlihat.
+        jarakBawah(R.id.wadahHalaman, ketik);
+        jarakBawah(R.id.navigasiBawah, menu);
+        jarakBawah(R.id.pesan, ketik > 0 ? ketik + dp(16) : menu + dp(70 + 22));
+        tinggi(R.id.kabutAtas, atas + dp(12));
+        tinggi(R.id.kabutBawah, menu + dp(70 + 26));
+
+        ViewGroup.MarginLayoutParams p = (ViewGroup.MarginLayoutParams)
+                findViewById(R.id.pengukurFps).getLayoutParams();
+        p.topMargin = atas + dp(2);
+        findViewById(R.id.pengukurFps).setLayoutParams(p);
+
+        boolean mengetik = ketik > 0;
+        Gerak.sembunyikanKeBawah(navigasiBawah, mengetik);
+        findViewById(R.id.kabutBawah).setVisibility(mengetik ? View.GONE : View.VISIBLE);
+
+        jarakAtas = atas;
+        jarakBawah = bawah;
+        if (preview != null) preview.aturJarak(atas + dp(14), bawah + dp(26));
+        if (caraPakai != null) caraPakai.aturJarak(atas + dp(14), bawah + dp(26));
+    }
+
+    private int jarakAtas, jarakBawah;
+
+    private void jarakBawah(int id, int jarak) {
+        View v = findViewById(id);
+        ViewGroup.MarginLayoutParams p = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        if (p.bottomMargin == jarak) return;
+        p.bottomMargin = jarak;
+        v.setLayoutParams(p);
+    }
+
+    private void tinggi(int id, int tinggi) {
+        View v = findViewById(id);
+        ViewGroup.LayoutParams p = v.getLayoutParams();
+        if (p.height == tinggi) return;
+        p.height = tinggi;
+        v.setLayoutParams(p);
+    }
+
+    // =====================================================================
+    // Lapisan di atas halaman: Preview dan Cara pakai
+    // =====================================================================
+
+    private void aturLapisan(Bundle tersimpan, boolean baruDipasang) {
+        ViewGroup wadah = findViewById(R.id.wadahLapisan);
+        preview = new LayarPreview(wadah, this::tutupLapisan, new LayarPreview.Aksi() {
+            @Override
+            public void simpan() {
+                MainActivity.this.simpan(null);
+            }
+
+            @Override
+            public void bukaDiExcel() {
+                MainActivity.this.bukaDiExcel();
+            }
+        });
+        caraPakai = new LayarCaraPakai(wadah, this::tutupLapisan);
+        preview.aturJarak(jarakAtas + dp(14), jarakBawah + dp(26));
+        caraPakai.aturJarak(jarakAtas + dp(14), jarakBawah + dp(26));
+
+        tombolKembali = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                if (caraPakai.terbuka()) {
+                    caraPakai.mundur();
+                } else {
+                    tutupLapisan();
+                }
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, tombolKembali);
+
+        if (tersimpan != null) {
+            int langkah = tersimpan.getInt(KEY_CARA_PAKAI, -1);
+            if (langkah >= 0) tampilkanCaraPakai(langkah);
+            if (tersimpan.getBoolean(KEY_PREVIEW)) bukaPreview();
+        } else if (baruDipasang && !pengaturan.sudahLihatCaraPakai()) {
+            bukaCaraPakai();
+        }
+    }
+
+    private void bukaCaraPakai() {
+        tampilkanCaraPakai(0);
+    }
+
+    private void tampilkanCaraPakai(int langkah) {
+        tutupPapanKetik();
+        pengaturan.tandaiCaraPakaiDilihat();
+        caraPakai.buka(langkah);
+        tombolKembali.setEnabled(true);
+    }
+
+    private void tutupLapisan() {
+        if (preview == null) return;
+        if (preview.terbuka()) preview.tutup();
+        if (caraPakai.terbuka()) caraPakai.tutup();
+        nomorPreview++;
+        tombolKembali.setEnabled(false);
+    }
+
+    // =====================================================================
+    // Data kegiatan: ringkas jika sudah lengkap, terbuka saat diubah
+    // =====================================================================
+
+    private boolean aktivitasLengkap() {
+        return !kosong(editProject) && !kosong(editPIC) && !kosong(editReimburseDate);
+    }
+
+    private static boolean kosong(EditText isian) {
+        return isian.getText().toString().trim().isEmpty();
+    }
+
+    private void bukaAktivitas(boolean buka) {
+        if (aktivitasTerbuka == buka) return;
+        aktivitasTerbuka = buka;
+        Gerak.tataUlang(findViewById(R.id.isiInput), this::tampilkanAktivitas);
+        Gerak.muncul(findViewById(buka ? R.id.aktivitasLengkap : R.id.aktivitasRingkas));
+    }
+
+    private void tampilkanAktivitas() {
+        findViewById(R.id.aktivitasRingkas)
+                .setVisibility(aktivitasTerbuka ? View.GONE : View.VISIBLE);
+        findViewById(R.id.aktivitasLengkap)
+                .setVisibility(aktivitasTerbuka ? View.VISIBLE : View.GONE);
+        perbaruiRingkasanAktivitas();
+    }
+
+    private void perbaruiRingkasanAktivitas() {
+        ((TextView) findViewById(R.id.txtAktivitasJudul)).setText(
+                kosong(editProject) ? "Nama proyek belum diisi"
+                        : editProject.getText().toString().trim());
+        ((TextView) findViewById(R.id.txtAktivitasKet)).setText(
+                (kosong(editPIC) ? "PIC belum diisi" : editPIC.getText().toString().trim())
+                        + ", " + (kosong(editReimburseDate) ? "tanggal belum diisi"
+                        : editReimburseDate.getText())
+                        + "\nKas " + formatRupiah(ambilKas()));
+    }
+
+    private void selesaiIsiAktivitas() {
+        if (!tandaiAktivitasKosong()) return;
+        tutupPapanKetik();
+        bukaAktivitas(false);
+        simpanDraf();
+    }
+
+    /** @return true jika lengkap; jika tidak, kolom pertama yang kosong ditandai. */
+    private boolean tandaiAktivitasKosong() {
+        if (kosong(editProject)) {
+            tandaiSalah(editProject, "Nama proyek wajib diisi");
+        } else if (kosong(editPIC)) {
+            tandaiSalah(editPIC, "PIC wajib diisi");
+        } else if (kosong(editReimburseDate)) {
+            tandaiSalah(editReimburseDate, "Tanggal reimburse wajib diisi");
+        } else {
+            return true;
+        }
+        return false;
+    }
+
+    /** Kolom bergoyang dan diberi keterangan apa yang perlu diperbaiki. */
+    private void tandaiSalah(EditText isian, String sebab) {
+        isian.setError(sebab);
+        isian.requestFocus();
+        // Kolom tanggal tidak bisa menerima fokus, jadi digulir sendiri.
+        isian.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0, isian.getWidth(), isian.getHeight()));
+        Gerak.goyang(isian);
     }
 
     // =====================================================================
     // FITUR 8: Pengaturan
     // =====================================================================
-
-    private void terapkanNamaPerusahaan() {
-        String nama = pengaturan.namaPerusahaan();
-        txtNamaPerusahaan.setText(
-                (nama.isEmpty() ? "REMBUSE" : nama.toUpperCase(localeIndonesia))
-                        + "  •  REIMBURSEMENT");
-    }
 
     private void tampilkanPengaturan() {
         View tampilan = getLayoutInflater().inflate(R.layout.dialog_pengaturan, null);
@@ -511,7 +840,19 @@ public class MainActivity extends AppCompatActivity {
 
         editKasDefault.addTextChangedListener(new FormatRibuan(editKasDefault, null));
 
-        new AlertDialog.Builder(this)
+        PengukurFps pengukur = findViewById(R.id.pengukurFps);
+        SwitchMaterial tampilkanFps = tampilan.findViewById(R.id.switchFps);
+        tampilkanFps.setChecked(pengaturan.tampilkanFps());
+        tampilkanFps.setOnCheckedChangeListener((tombol, aktif) -> {
+            pengaturan.setTampilkanFps(aktif);
+            pengukur.setAktif(aktif);
+        });
+        ((TextView) tampilan.findViewById(R.id.txtInfoLayar)).setText(
+                "Layar HP ini mendukung sampai " + LayarCepat.maksimal(this)
+                        + " Hz, sekarang berjalan " + LayarCepat.sekarang(this) + " Hz. "
+                        + "Nyalakan untuk melihat FPS sebenarnya saat menggulir.");
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Pengaturan")
                 .setView(tampilan)
                 .setPositiveButton("Simpan", (d, w) -> {
@@ -523,27 +864,28 @@ public class MainActivity extends AppCompatActivity {
                             editKatJasa.getText().toString(),
                             editKatOperasional.getText().toString());
                     setelahPengaturanBerubah();
-                    Toast.makeText(this, "Pengaturan disimpan", Toast.LENGTH_SHORT).show();
+                    beriTahuBerhasil("Pengaturan disimpan");
                 })
-                .setNeutralButton("Kembalikan Bawaan", (d, w) ->
-                        new AlertDialog.Builder(this)
-                                .setTitle("Kembalikan pengaturan bawaan?")
-                                .setMessage("Nama perusahaan, PIC default, kas default, "
-                                        + "dan kategori kembali seperti semula. "
-                                        + "Transaksi yang sudah ada tidak berubah.")
-                                .setPositiveButton("Kembalikan", (d2, w2) -> {
-                                    pengaturan.kembalikanBawaan();
-                                    setelahPengaturanBerubah();
-                                })
-                                .setNegativeButton("Batal", null)
-                                .show())
                 .setNegativeButton("Batal", null)
                 .show();
+
+        tampilan.findViewById(R.id.btnKembalikanBawaan).setOnClickListener(v ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Kembalikan pengaturan bawaan?")
+                        .setMessage("Nama perusahaan, PIC default, kas default, "
+                                + "dan kategori kembali seperti semula. "
+                                + "Transaksi yang sudah ada tidak berubah.")
+                        .setPositiveButton("Kembalikan", (d, w) -> {
+                            pengaturan.kembalikanBawaan();
+                            setelahPengaturanBerubah();
+                            dialog.dismiss();
+                            beriTahuBerhasil("Pengaturan kembali seperti semula");
+                        })
+                        .setNegativeButton("Batal", null)
+                        .show());
     }
 
     private void setelahPengaturanBerubah() {
-        terapkanNamaPerusahaan();
-
         // Pertahankan kategori yang sedang dipilih jika masih ada.
         Object terpilih = spinnerKategori.getSelectedItem();
         perbaruiKategori(editIndex >= 0 && terpilih != null ? terpilih.toString() : null);
@@ -551,6 +893,7 @@ public class MainActivity extends AppCompatActivity {
         if (editPIC.getText().toString().trim().isEmpty()) {
             editPIC.setText(pengaturan.picDefault());
         }
+        perbaruiRingkasanAktivitas();
     }
 
     // =====================================================================
@@ -618,10 +961,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void aturKategori() {
-        btnMaterial.setOnClickListener(v -> pilihJenis("Material"));
-        btnJasa.setOnClickListener(v -> pilihJenis("Jasa"));
-        btnOperasional.setOnClickListener(v -> pilihJenis("Operasional"));
-
+        pilihanJenis.setSaatPilih(index -> pilihJenis(JENIS.get(index)));
         perbaruiKategori(null);
     }
 
@@ -650,10 +990,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, kategori);
-
-        adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
+                this, R.layout.pilihan_isi, kategori);
+        adapter.setDropDownViewResource(R.layout.pilihan_baris);
 
         spinnerKategori.setAdapter(adapter);
 
@@ -664,33 +1002,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void perbaruiTombolJenis() {
-        btnMaterial.setAlpha("Material".equals(jenisTerpilih) ? 1.0f : 0.5f);
-        btnJasa.setAlpha("Jasa".equals(jenisTerpilih) ? 1.0f : 0.5f);
-        btnOperasional.setAlpha("Operasional".equals(jenisTerpilih) ? 1.0f : 0.5f);
+        pilihanJenis.pilih(Math.max(0, JENIS.indexOf(jenisTerpilih)));
         perbaruiInfoJenis();
     }
 
-    /** Menampilkan jenis terpilih beserta sisa kapasitas barisnya. */
+    /** Peringatan jika baris Excel untuk jenis terpilih hampir atau sudah habis. */
     private void perbaruiInfoJenis() {
-        int kap = kapasitas(jenisTerpilih);
-        int terpakai = jumlahJenis(jenisTerpilih, -1);
-        int sisa = kap - terpakai;
-
-        String teks = "Jenis: " + jenisTerpilih + "   •   " + terpakai + "/" + kap + " baris";
-        int warna;
-
-        if (sisa <= 0) {
-            teks += "  (penuh)";
-            warna = Color.parseColor("#B3261E");
-        } else if (sisa <= 3) {
-            teks += "  (sisa " + sisa + ")";
-            warna = Color.parseColor("#B26A00");
-        } else {
-            warna = Color.parseColor("#6741A5");
-        }
-
-        txtJenisTerpilih.setText(teks);
-        txtJenisTerpilih.setTextColor(warna);
+        int sisa = kapasitas(jenisTerpilih) - jumlahJenis(jenisTerpilih, -1);
+        txtJenisTerpilih.setText(sisa <= 0
+                ? "Baris " + jenisTerpilih + " di Excel sudah penuh."
+                : "Sisa " + sisa + " baris " + jenisTerpilih + " di Excel.");
+        txtJenisTerpilih.setVisibility(sisa <= 3 ? View.VISIBLE : View.GONE);
     }
 
     // =====================================================================
@@ -726,8 +1048,7 @@ public class MainActivity extends AppCompatActivity {
             kameraLauncher.launch(uri);
         } catch (Exception e) {
             Log.e(TAG, "Kamera tidak bisa dibuka", e);
-            Toast.makeText(this, "Aplikasi kamera tidak tersedia",
-                    Toast.LENGTH_LONG).show();
+            peringatkan("Aplikasi kamera tidak tersedia");
         }
     }
 
@@ -737,8 +1058,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             galeriPicker.launch(new String[]{"image/*"});
         } catch (Exception e) {
-            Toast.makeText(this, "Galeri tidak bisa dibuka",
-                    Toast.LENGTH_LONG).show();
+            peringatkan("Galeri tidak bisa dibuka");
         }
     }
 
@@ -825,10 +1145,10 @@ public class MainActivity extends AppCompatActivity {
         perbaruiJumlahFoto();
         simpanDraf();
 
-        String pesan = daftar.size() + " foto ditambahkan"
+        String kabar = daftar.size() + " foto ditambahkan"
                 + (TUJUAN_UMUM.equals(tujuan) ? " ke lampiran lain" : " ke transaksi ini");
-        txtStatus.setText(pesan + ".");
-        Toast.makeText(this, pesan, Toast.LENGTH_SHORT).show();
+        txtStatus.setText(kabar + ".");
+        beriTahuBerhasil(kabar);
     }
 
     private void fotoSelesaiDiproses() {
@@ -902,14 +1222,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void perbaruiFotoForm() {
-        if (fotoForm.isEmpty()) {
-            txtFotoForm.setText("Foto bon (opsional): belum ada\n"
-                    + "Transaksi tanpa bon tetap bisa disimpan.");
-        } else {
-            txtFotoForm.setText("Foto bon terlampir: " + teksJumlahFoto(fotoForm));
+        boolean ada = !fotoForm.isEmpty();
+        txtFotoForm.setText(ada
+                ? "Foto bon terlampir: " + teksJumlahFoto(fotoForm)
+                : "Foto bon (boleh kosong)");
+        findViewById(R.id.btnFotoHapusForm).setVisibility(ada ? View.VISIBLE : View.GONE);
+
+        if (ada) {
+            // Foto yang masih diproses belum punya gambar untuk ditampilkan.
+            String pertama = null;
+            for (String nama : fotoForm) {
+                if (!fotoDiproses.contains(nama)) {
+                    pertama = nama;
+                    break;
+                }
+            }
+            fotoFormView.setFoto(pertama == null ? null : fileFoto(pertama), fotoForm.size());
         }
 
-        findViewById(R.id.btnFotoHapusForm).setEnabled(!fotoForm.isEmpty());
+        boolean tadinyaAda = fotoFormView.getVisibility() == View.VISIBLE;
+        if (ada == tadinyaAda) return;
+
+        Gerak.tataUlang(findViewById(R.id.barisFoto), () ->
+                fotoFormView.setVisibility(ada ? View.VISIBLE : View.GONE));
+        if (ada) Gerak.meletup(fotoFormView, 80);
     }
 
     private void lepasFotoForm() {
@@ -919,8 +1255,7 @@ public class MainActivity extends AppCompatActivity {
         perbaruiFotoForm();
         simpanDraf();
 
-        Toast.makeText(this, "Foto dilepas dari transaksi ini",
-                Toast.LENGTH_SHORT).show();
+        beriTahu("Foto dilepas dari transaksi ini");
     }
 
     private void perbaruiJumlahFoto() {
@@ -928,9 +1263,18 @@ public class MainActivity extends AppCompatActivity {
         perbaruiInfoFile();
     }
 
+    /** Membuka atau menutup tombol foto lampiran lain di tab File. */
+    private void bukaLampiranLain() {
+        View isi = findViewById(R.id.lampiranLain);
+        boolean buka = isi.getVisibility() != View.VISIBLE;
+        Gerak.tataUlang(findViewById(R.id.isiFile), () ->
+                isi.setVisibility(buka ? View.VISIBLE : View.GONE));
+        if (buka) Gerak.muncul(isi);
+    }
+
     private void konfirmasiHapusFotoUmum() {
         if (fotoUmum.isEmpty()) {
-            Toast.makeText(this, "Belum ada lampiran lain", Toast.LENGTH_SHORT).show();
+            beriTahu("Belum ada lampiran lain");
             return;
         }
 
@@ -993,17 +1337,17 @@ public class MainActivity extends AppCompatActivity {
         double nominal = parseAngka(editNominal.getText().toString());
 
         if (tanggal.isEmpty()) {
-            editPurchaseDate.setError("Tanggal pembelian wajib diisi");
+            tandaiSalah(editPurchaseDate, "Tanggal pembelian wajib diisi");
             return false;
         }
 
         if (uraian.isEmpty()) {
-            editUraian.setError("Uraian wajib diisi");
+            tandaiSalah(editUraian, "Uraian wajib diisi");
             return false;
         }
 
         if (!(nominal > 0)) {
-            editNominal.setError("Masukkan nominal lebih besar dari nol");
+            tandaiSalah(editNominal, "Masukkan nominal lebih besar dari nol");
             return false;
         }
 
@@ -1032,6 +1376,9 @@ public class MainActivity extends AppCompatActivity {
                 jenisTerpilih, tanggal, kategori, uraian, nominal, fotoForm);
 
         if (modeEdit) {
+            // Barisnya di Rekap tetap yang sama, hanya isinya diperbarui.
+            BarisTransaksiView baris = barisTransaksi.remove(transaksiList.get(editIndex));
+            if (baris != null) barisTransaksi.put(transaksi, baris);
             transaksiList.set(editIndex, transaksi);
         } else {
             transaksiList.add(transaksi);
@@ -1042,13 +1389,16 @@ public class MainActivity extends AppCompatActivity {
         perbaruiRekap();
         simpanDraf();
 
-        String pesan = modeEdit ? "Transaksi diperbarui" : "Transaksi berhasil ditambahkan";
+        String kabar = modeEdit ? "Transaksi diperbarui" : "Transaksi berhasil ditambahkan";
         int sisa = kap - jumlahJenis(jenisTerpilih, -1);
         if (sisa > 0 && sisa <= 3) {
-            pesan += ". Sisa " + sisa + " baris " + jenisTerpilih;
+            kabar += ". Sisa " + sisa + " baris " + jenisTerpilih;
         }
 
-        Toast.makeText(this, pesan, Toast.LENGTH_SHORT).show();
+        tutupPapanKetik();
+        beriTahuBerhasil(kabar);
+        Gerak.terbang(findViewById(R.id.layarUtama), btnTambahTransaksi,
+                findViewById(R.id.nav_rekap));
         return true;
     }
 
@@ -1109,15 +1459,20 @@ public class MainActivity extends AppCompatActivity {
         fotoForm.addAll(t.foto);
         perbaruiFotoForm();
 
-        btnTambahTransaksi.setText("✓  Simpan Perubahan");
-        btnBatalEdit.setVisibility(View.VISIBLE);
+        tampilkanModeEdit(true);
         txtStatus.setText("Mengedit transaksi no. " + (index + 1));
 
-        // Fokus ke form agar layar otomatis menggulir ke atas.
+        // Fokus ke form agar layar otomatis menggulir ke isian ini.
         editUraian.requestFocus();
         editUraian.setSelection(editUraian.getText().length());
 
         perbaruiRekap();
+    }
+
+    private void tampilkanModeEdit(boolean edit) {
+        btnTambahTransaksi.setText(edit ? "Simpan Perubahan" : "Tambah Transaksi");
+        btnTambahTransaksi.setIkon(edit ? R.drawable.ic_cek : R.drawable.ic_tambah);
+        btnBatalEdit.setVisibility(edit ? View.VISIBLE : View.GONE);
     }
 
     /** @param kosongkanForm true jika isian form ikut dibersihkan. */
@@ -1125,8 +1480,7 @@ public class MainActivity extends AppCompatActivity {
         boolean tadinyaEdit = editIndex >= 0;
         editIndex = -1;
 
-        btnTambahTransaksi.setText("＋  Tambah Transaksi");
-        btnBatalEdit.setVisibility(View.GONE);
+        tampilkanModeEdit(false);
 
         if (kosongkanForm && tadinyaEdit) {
             kosongkanFormTransaksi();
@@ -1159,8 +1513,7 @@ public class MainActivity extends AppCompatActivity {
                     perbaruiRekap();
                     simpanDraf();
 
-                    Toast.makeText(this, "Transaksi dihapus",
-                            Toast.LENGTH_SHORT).show();
+                    beriTahu("Transaksi dihapus");
                 })
                 .setNegativeButton("Batal", null)
                 .show();
@@ -1171,17 +1524,19 @@ public class MainActivity extends AppCompatActivity {
     // =====================================================================
 
     private void aturFilterDanUrutan() {
-        ArrayAdapter<String> filter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, PILIHAN_FILTER);
-        filter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerFilter.setAdapter(filter);
+        ViewGroup filter = findViewById(R.id.barisFilter);
+        for (int i = 0; i < filter.getChildCount(); i++) {
+            int index = i;
+            ChipKaca chip = (ChipKaca) filter.getChildAt(i);
+            chip.setDipilih(i == filterAktif);
+            chip.setOnClickListener(v -> pilihFilter(index));
+        }
 
         ArrayAdapter<String> urut = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, PILIHAN_URUT);
-        urut.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                this, R.layout.pilihan_urut_isi, PILIHAN_URUT);
+        urut.setDropDownViewResource(R.layout.pilihan_baris);
         spinnerUrut.setAdapter(urut);
-
-        AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
+        spinnerUrut.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 tampilkanDaftarTransaksi();
@@ -1190,35 +1545,49 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
             }
-        };
+        });
+    }
 
-        spinnerFilter.setOnItemSelectedListener(listener);
-        spinnerUrut.setOnItemSelectedListener(listener);
+    private void pilihFilter(int index) {
+        filterAktif = index;
+        ViewGroup filter = findViewById(R.id.barisFilter);
+        for (int i = 0; i < filter.getChildCount(); i++) {
+            ((ChipKaca) filter.getChildAt(i)).setDipilih(i == index);
+        }
+        tampilkanDaftarTransaksi();
     }
 
     private void perbaruiRekap() {
-        double totalMaterial = totalDari(transaksiList, "Material");
-        double totalJasa = totalDari(transaksiList, "Jasa");
-        double totalOperasional = totalDari(transaksiList, "Operasional");
-        double total = totalMaterial + totalJasa + totalOperasional;
-
-        double kas = ambilKas();
-        double saldo = kas - total;
-
-        ringkasanView.setData(totalMaterial, totalJasa, totalOperasional, kas);
-        txtTotalSemua.setText("TOTAL: " + formatRupiah(total));
-
-        txtSaldo.setText("Kas: " + formatRupiah(kas)
-                + "\nSaldo: " + formatRupiah(saldo)
-                + (saldo < 0 ? "  (kurang)" : ""));
-        txtSaldo.setTextColor(saldo < 0
-                ? Color.parseColor("#B3261E")
-                : Color.parseColor("#6741A5"));
-
+        perbaruiAngka();
         perbaruiInfoJenis();
         perbaruiBadgeRekap();
         perbaruiInfoFile();
         tampilkanDaftarTransaksi();
+    }
+
+    /** Sisa kas, jumlah terpakai, dan batang ringkasan. */
+    private void perbaruiAngka() {
+        double material = totalDari(transaksiList, "Material");
+        double jasa = totalDari(transaksiList, "Jasa");
+        double operasional = totalDari(transaksiList, "Operasional");
+        double total = material + jasa + operasional;
+        double saldo = ambilKas() - total;
+
+        ringkasanView.setData(material, jasa, operasional);
+        txtTotalSemua.setNilai(total);
+        txtSaldo.setNilai(saldo);
+        txtSaldo.setTextColor(getColor(saldo < 0 ? R.color.merah : R.color.tinta));
+        labelSaldo.setText(saldo < 0 ? "Kas kurang" : "Sisa kas");
+    }
+
+    /**
+     * Dipanggil di setiap ketikan pada kolom kas. Hanya angkanya yang
+     * diperbarui; daftar transaksi tidak ikut disusun ulang.
+     */
+    private void kasBerubah() {
+        perbaruiAngka();
+        penunda.removeCallbacks(perbaruiFileNanti);
+        penunda.postDelayed(perbaruiFileNanti, 300);
     }
 
     private boolean lolosFilter(Transaksi t, int filter) {
@@ -1240,7 +1609,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** Urutan tampilan (indeks asli ke transaksiList). */
     private List<Integer> indeksTampil() {
-        int filter = spinnerFilter.getSelectedItemPosition();
+        int filter = filterAktif;
         int urut = spinnerUrut.getSelectedItemPosition();
 
         List<Integer> indeks = new ArrayList<>();
@@ -1283,70 +1652,84 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void tampilkanDaftarTransaksi() {
-        // Anak pertama adalah txtDaftarTransaksi (keterangan),
-        // sisanya baris transaksi yang dibuat ulang setiap kali.
-        int jumlahAnak = listTransaksi.getChildCount();
-        if (jumlahAnak > 1) {
-            listTransaksi.removeViews(1, jumlahAnak - 1);
-        }
-
-        if (transaksiList.isEmpty()) {
-            txtDaftarTransaksi.setText("Belum ada transaksi.");
-            return;
-        }
-
         List<Integer> indeks = indeksTampil();
 
-        if (indeks.isEmpty()) {
-            txtDaftarTransaksi.setText("Tidak ada transaksi yang cocok dengan filter.");
-            return;
+        if (transaksiList.isEmpty()) {
+            txtDaftarTransaksi.setText("Belum ada transaksi. Catat di tab Input.");
+        } else if (indeks.isEmpty()) {
+            txtDaftarTransaksi.setText("Tidak ada yang cocok.");
+        } else if (indeks.size() == transaksiList.size()) {
+            txtDaftarTransaksi.setText(transaksiList.size() + " transaksi");
+        } else {
+            txtDaftarTransaksi.setText(indeks.size() + " dari " + transaksiList.size()
+                    + " transaksi");
+        }
+        spinnerUrut.setVisibility(transaksiList.size() > 1 ? View.VISIBLE : View.GONE);
+
+        // Tampilan milik transaksi yang sudah tidak ada dilepas.
+        Set<Transaksi> ada = Collections.newSetFromMap(new IdentityHashMap<>());
+        ada.addAll(transaksiList);
+        barisTransaksi.keySet().retainAll(ada);
+
+        List<View> susunan = new ArrayList<>();
+        for (int i = 0; i < indeks.size(); i++) {
+            susunan.add(barisUntuk(indeks.get(i), i < indeks.size() - 1));
         }
 
-        String jumlah = indeks.size() == transaksiList.size()
-                ? transaksiList.size() + " transaksi"
-                : "Menampilkan " + indeks.size() + " dari " + transaksiList.size();
+        boolean sama = susunan.size() == listTransaksi.getChildCount();
+        for (int i = 0; sama && i < susunan.size(); i++) {
+            sama = susunan.get(i) == listTransaksi.getChildAt(i);
+        }
+        if (sama) return;
 
-        txtDaftarTransaksi.setText(jumlah + "  •  ketuk untuk edit/hapus");
+        // Baris bergeser ke tempat barunya, dan panelnya ikut memanjang.
+        Gerak.tataUlang(findViewById(R.id.isiRekap), () ->
+                Gerak.tataUlang(listTransaksi, () -> {
+                    listTransaksi.removeAllViews();
+                    for (View v : susunan) {
+                        Gerak.siapkan(listTransaksi, v);
+                        listTransaksi.addView(v);
+                    }
+                }));
+    }
 
-        TypedValue ripple = new TypedValue();
-        getTheme().resolveAttribute(
-                android.R.attr.selectableItemBackground, ripple, true);
+    private BarisTransaksiView barisUntuk(int index, boolean garisBawah) {
+        Transaksi t = transaksiList.get(index);
+        BarisTransaksiView baris = barisTransaksi.get(t);
+        if (baris == null) {
+            baris = new BarisTransaksiView(this);
+            barisTransaksi.put(t, baris);
+        }
 
-        int padding = dp(8);
-
-        for (int index : indeks) {
-            Transaksi t = transaksiList.get(index);
-
-            View garis = new View(this);
-            garis.setBackgroundColor(Color.parseColor("#E8E2EF"));
-            listTransaksi.addView(garis, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
-
-            String bon = t.foto.isEmpty() ? "tanpa bon" : "bon: " + t.foto.size() + " foto";
-
-            TextView baris = new TextView(this);
-            baris.setText((index + 1) + ". " + t.jenis + " - " + t.kategori + "\n"
-                    + t.tanggal + " | " + t.uraian + "\n"
-                    + formatRupiah(t.nominal) + "   •   " + bon);
-            baris.setTextColor(Color.parseColor("#6640A4"));
-            baris.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            baris.setLineSpacing(dp(3), 1f);
-            baris.setPadding(padding, padding, padding, padding);
-            baris.setBackgroundResource(ripple.resourceId);
-            baris.setClickable(true);
-            baris.setFocusable(true);
-            baris.setOnClickListener(v -> tampilkanMenuTransaksi(index));
-
-            // Tandai baris yang sedang diedit.
-            if (index == editIndex) {
-                baris.setBackgroundColor(Color.parseColor("#F0EAFB"));
-                baris.setTypeface(baris.getTypeface(), Typeface.BOLD);
+        File foto = null;
+        for (String nama : t.foto) {
+            if (!fotoDiproses.contains(nama)) {
+                foto = fileFoto(nama);
+                break;
             }
-
-            listTransaksi.addView(baris, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
         }
+
+        baris.isi(t.uraian,
+                // Tanpa bon, tempatnya dipakai untuk tulisan "Belum ada bon".
+                t.foto.isEmpty() || t.kategori.isEmpty()
+                        ? t.jenis : t.jenis + ", " + t.kategori,
+                formatRibuan(t.nominal), !t.foto.isEmpty(), foto,
+                index == editIndex, garisBawah,
+                (index + 1) + ". " + t.jenis + " - " + t.kategori + "\n"
+                        + t.tanggal + " | " + t.uraian + "\n"
+                        + formatRupiah(t.nominal) + "   •   "
+                        + (t.foto.isEmpty() ? "tanpa bon" : "bon: " + t.foto.size() + " foto"));
+
+        // Nomornya bisa berubah, jadi dicari saat diketuk.
+        baris.setOnClickListener(v -> tampilkanMenuTransaksi(nomorTransaksi(t)));
+        return baris;
+    }
+
+    private int nomorTransaksi(Transaksi t) {
+        for (int i = 0; i < transaksiList.size(); i++) {
+            if (transaksiList.get(i) == t) return i;
+        }
+        return -1;
     }
 
     // =====================================================================
@@ -1375,18 +1758,34 @@ public class MainActivity extends AppCompatActivity {
 
     /** Keterangan file aktif dan tombol-tombol di tab File. */
     private void perbaruiInfoFile() {
+        penunda.removeCallbacks(perbaruiFileNanti);
         boolean belumAdaFile = fileAktifUri.isEmpty();
 
         if (belumAdaFile) {
             txtFileAktif.setText("File baru, belum pernah disimpan");
         } else {
-            txtFileAktif.setText("File dibuka: " + fileAktifNama + "\n"
-                    + (adaPerubahan()
-                    ? "●  Ada perubahan yang belum disimpan"
-                    : "✓  Semua perubahan sudah tersimpan"));
+            boolean berubah = adaPerubahan();
+            SpannableStringBuilder teks = new SpannableStringBuilder(fileAktifNama);
+            int akhirNama = teks.length();
+            teks.append('\n').append(berubah
+                    ? "Ada perubahan yang belum disimpan" : "Semua sudah tersimpan");
+            gayaTeks(teks, 0, akhirNama, new AbsoluteSizeSpan(17, true),
+                    new StyleSpan(android.graphics.Typeface.BOLD),
+                    new ForegroundColorSpan(getColor(R.color.tinta)));
+            gayaTeks(teks, akhirNama, teks.length(),
+                    new StyleSpan(android.graphics.Typeface.BOLD),
+                    new ForegroundColorSpan(getColor(berubah ? R.color.merah : R.color.redup)));
+            txtFileAktif.setText(teks);
         }
 
-        btnBagikan.setVisibility(belumAdaFile ? View.GONE : View.VISIBLE);
+        int tampil = belumAdaFile ? View.GONE : View.VISIBLE;
+        findViewById(R.id.btnBagikan).setVisibility(tampil);
+        findViewById(R.id.garisBagikan).setVisibility(tampil);
+    }
+
+    private static void gayaTeks(SpannableStringBuilder teks, int awal, int akhir,
+                                 Object... gaya) {
+        for (Object g : gaya) teks.setSpan(g, awal, akhir, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void mulaiPekerjaan(String teks, boolean mengunci) {
@@ -1406,10 +1805,18 @@ public class MainActivity extends AppCompatActivity {
     private void tampilkanPekerjaan() {
         boolean bebas = pekerjaan.isEmpty();
 
-        for (int id : new int[]{R.id.btnReopenExcel, R.id.btnRiwayat, R.id.btnSimpan,
+        for (int id : new int[]{R.id.btnReopenExcel, R.id.btnRiwayat, R.id.btnPreview,
                 R.id.btnSimpanSebagai, R.id.btnBagikan, R.id.btnMulaiBaru}) {
             findViewById(id).setEnabled(bebas);
         }
+
+        // Tombol Simpan tetap terang dengan lingkaran berputar.
+        boolean menyimpan = !bebas && !pekerjaanMengunci;
+        TombolKaca btnSimpan = findViewById(R.id.btnSimpan);
+        btnSimpan.setSibuk(menyimpan);
+        btnSimpan.setClickable(bebas);
+        btnSimpan.setText(menyimpan ? "Menyimpan…" : "Simpan");
+        preview.setSibuk(menyimpan);
 
         if (dialogPekerjaan != null) {
             dialogPekerjaan.dismiss();
@@ -1421,8 +1828,11 @@ public class MainActivity extends AppCompatActivity {
         // Saat file dibuka, isian di layar akan diganti. Kunci dulu supaya
         // tidak ada yang mengetik data yang kemudian tertimpa.
         if (pekerjaanMengunci) {
+            ProgressBar putaran = new ProgressBar(this);
+            putaran.setPadding(0, dp(12), 0, dp(24));
             dialogPekerjaan = new AlertDialog.Builder(this)
                     .setMessage(pekerjaan)
+                    .setView(putaran)
                     .setCancelable(false)
                     .show();
         }
@@ -1601,6 +2011,8 @@ public class MainActivity extends AppCompatActivity {
         isiTersimpan = sidikIsi();
 
         selesaiPekerjaan();
+        aktivitasTerbuka = !aktivitasLengkap();
+        tampilkanAktivitas();
         perbaruiJumlahFoto();
         perbaruiRekap();
         simpanDraf();
@@ -1639,8 +2051,7 @@ public class MainActivity extends AppCompatActivity {
                     .setPositiveButton("Mengerti", null)
                     .show();
         } else {
-            Toast.makeText(this, "Berhasil membuka " + transaksiList.size() + " transaksi",
-                    Toast.LENGTH_LONG).show();
+            beriTahuBerhasil("Berhasil membuka " + transaksiList.size() + " transaksi");
         }
     }
 
@@ -1701,34 +2112,18 @@ public class MainActivity extends AppCompatActivity {
     private void periksaSebelumSimpan(AksiLayar lanjut) {
         if (!pekerjaan.isEmpty()) return;
 
-        boolean proyekKosong = editProject.getText().toString().trim().isEmpty();
-        boolean picKosong = editPIC.getText().toString().trim().isEmpty();
-        boolean tanggalKosong = editReimburseDate.getText().toString().trim().isEmpty();
-
-        if (proyekKosong || picKosong || tanggalKosong) {
+        if (!aktivitasLengkap()) {
             // Kolom ini ada di tab Input, jadi pindahkan dulu agar terlihat.
             pindahHalaman(R.id.nav_input);
-
-            if (proyekKosong) {
-                editProject.setError("Nama proyek wajib diisi");
-                editProject.requestFocus();
-            } else if (picKosong) {
-                editPIC.setError("PIC wajib diisi");
-                editPIC.requestFocus();
-            } else {
-                editReimburseDate.setError("Tanggal reimburse wajib diisi");
-            }
-
-            Toast.makeText(this, "Lengkapi data aktivitas terlebih dahulu",
-                    Toast.LENGTH_LONG).show();
+            bukaAktivitas(true);
+            tandaiAktivitasKosong();
+            peringatkan("Lengkapi data kegiatan terlebih dahulu");
             return;
         }
 
         if (editIndex >= 0) {
             pindahHalaman(R.id.nav_input);
-            Toast.makeText(this,
-                    "Simpan atau batalkan edit transaksi terlebih dahulu",
-                    Toast.LENGTH_LONG).show();
+            peringatkan("Simpan atau batalkan edit transaksi terlebih dahulu");
             return;
         }
 
@@ -1809,6 +2204,8 @@ public class MainActivity extends AppCompatActivity {
         EditText isian = new EditText(this);
         isian.setId(R.id.isianNamaFile);
         isian.setSingleLine(true);
+        isian.setBackgroundResource(R.drawable.lekuk);
+        isian.setPadding(dp(14), dp(12), dp(14), dp(12));
         isian.setText(usulan.replaceAll("(?i)\\.xlsx$", ""));
         isian.setSelection(isian.getText().length());
 
@@ -1862,17 +2259,8 @@ public class MainActivity extends AppCompatActivity {
 
         simpanDraf();
 
-        // Snapshot agar data yang disimpan konsisten.
-        final String proyek = editProject.getText().toString().trim();
-        final String pic = editPIC.getText().toString().trim();
-        final String tanggal = editReimburseDate.getText().toString().trim();
-        final double kas = ambilKas();
-        final List<Transaksi> transaksi = new ArrayList<>();
-        for (Transaksi t : transaksiList) transaksi.add(t.salin());
-        final List<String> umum = new ArrayList<>(fotoUmum);
-        final Map<String, Map<String, Object>> sel = selLain;
+        final IsiLaporan laporan = ambilIsiLaporan();
         final String isi = sidikIsi();
-        final String perusahaan = pengaturan.namaPerusahaan();
 
         mulaiPekerjaan("Sedang menyimpan file Excel...", false);
 
@@ -1883,35 +2271,14 @@ public class MainActivity extends AppCompatActivity {
                 // Susun foto dengan urutan yang sama seperti penomoran Rincian.
                 List<ExcelHelper.Gambar> gambar = new ArrayList<>();
                 List<String> fotoHilang = new ArrayList<>();
-                Map<Transaksi, String> keterangan =
-                        susunFoto(transaksi, umum, gambar, fotoHilang);
+                Map<Transaksi, String> keterangan = susunFoto(laporan, fotoHilang,
+                        (nama, ket) -> tambahGambar(gambar, nama, ket));
 
                 if (!fotoHilang.isEmpty() && !p.tanpaFotoHilang) {
                     throw new FotoTidakTerbaca(fotoHilang);
                 }
 
-                // Hanya isi sel input. Sel total & saldo (H15-H18, H22)
-                // dibiarkan berupa rumus template.
-                Map<String, Object> resume = new LinkedHashMap<>();
-                Map<String, Object> rincian = new LinkedHashMap<>();
-                if (sel.containsKey("Resume")) resume.putAll(sel.get("Resume"));
-                if (sel.containsKey("Rincian")) rincian.putAll(sel.get("Rincian"));
-
-                resume.put("G10", proyek);
-                resume.put("G11", tanggal);
-                resume.put("G12", pic);
-                resume.put("H20", kas);
-                rincian.putAll(buatDataRincian(transaksi, keterangan));
-
-                // Judul dokumen mengikuti nama perusahaan di Pengaturan.
-                if (!perusahaan.isEmpty()) {
-                    resume.put("E3", perusahaan + "\nREIMBURSEMENT");
-                    rincian.put("A2", perusahaan + "\nRINCIAN PENGELUARAN");
-                }
-
-                Map<String, Map<String, Object>> semua = new LinkedHashMap<>();
-                semua.put("Resume", resume);
-                semua.put("Rincian", rincian);
+                Map<String, Map<String, Object>> semua = susunSel(laporan, keterangan);
 
                 // Buat dan periksa di memori aplikasi dulu. File tujuan baru
                 // disentuh setelah hasilnya pasti benar.
@@ -1923,7 +2290,7 @@ public class MainActivity extends AppCompatActivity {
 
                 try (InputStream periksa = new FileInputStream(hasil)) {
                     String terbaca = ExcelHelper.readCell(periksa, "Resume", "G10");
-                    if (!proyek.equals(terbaca)) {
+                    if (!laporan.proyek.equals(terbaca)) {
                         throw new Exception("Verifikasi Resume!G10 gagal: " + terbaca);
                     }
                 }
@@ -1945,10 +2312,10 @@ public class MainActivity extends AppCompatActivity {
                 String sidik = BerkasExcel.sidik(hasil);
 
                 double total = 0;
-                for (Transaksi t : transaksi) total += t.nominal;
+                for (Transaksi t : laporan.transaksi) total += t.nominal;
                 riwayat.tambah(new RiwayatEkspor.Item(
-                        nama, uri.toString(), proyek, tanggal,
-                        total, transaksi.size(), System.currentTimeMillis()));
+                        nama, uri.toString(), laporan.proyek, laporan.tanggal,
+                        total, laporan.transaksi.size(), System.currentTimeMillis()));
 
                 final Uri uriFinal = uri;
                 diLayar(layar -> layar.selesaiSimpan(p, uriFinal, nama, sidik, isi));
@@ -1965,29 +2332,90 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /** Salinan data di layar, supaya yang disimpan tetap konsisten. */
+    private static class IsiLaporan {
+        String proyek, pic, tanggal, perusahaan;
+        double kas;
+        final List<Transaksi> transaksi = new ArrayList<>();
+        List<String> fotoUmum;
+        Map<String, Map<String, Object>> selLain;
+    }
+
+    private IsiLaporan ambilIsiLaporan() {
+        IsiLaporan l = new IsiLaporan();
+        l.proyek = editProject.getText().toString().trim();
+        l.pic = editPIC.getText().toString().trim();
+        l.tanggal = editReimburseDate.getText().toString().trim();
+        l.perusahaan = pengaturan.namaPerusahaan();
+        l.kas = ambilKas();
+        for (Transaksi t : transaksiList) l.transaksi.add(t.salin());
+        l.fotoUmum = new ArrayList<>(fotoUmum);
+        l.selLain = selLain;
+        return l;
+    }
+
+    /**
+     * Isi sel untuk sheet Resume dan Rincian. Dipakai saat menyimpan maupun
+     * Preview, jadi isinya pasti sama.
+     *
+     * Hanya sel input yang diisi. Sel total dan saldo (H15-H18, H22)
+     * dibiarkan berupa rumus template.
+     */
+    private Map<String, Map<String, Object>> susunSel(
+            IsiLaporan l, Map<Transaksi, String> keterangan) throws Exception {
+
+        Map<String, Object> resume = new LinkedHashMap<>();
+        Map<String, Object> rincian = new LinkedHashMap<>();
+        if (l.selLain.containsKey("Resume")) resume.putAll(l.selLain.get("Resume"));
+        if (l.selLain.containsKey("Rincian")) rincian.putAll(l.selLain.get("Rincian"));
+
+        resume.put("G10", l.proyek);
+        resume.put("G11", l.tanggal);
+        resume.put("G12", l.pic);
+        resume.put("H20", l.kas);
+        rincian.putAll(buatDataRincian(l.transaksi, keterangan));
+
+        // Judul dokumen mengikuti nama perusahaan di Pengaturan.
+        if (!l.perusahaan.isEmpty()) {
+            resume.put("E3", l.perusahaan + "\nREIMBURSEMENT");
+            rincian.put("A2", l.perusahaan + "\nRINCIAN PENGELUARAN");
+        }
+
+        Map<String, Map<String, Object>> semua = new LinkedHashMap<>();
+        semua.put("Resume", resume);
+        semua.put("Rincian", rincian);
+        return semua;
+    }
+
+    /** Menerima foto satu per satu sesuai urutan di sheet Lampiran. */
+    private interface PenerimaFoto {
+        /** @return false jika fotonya tidak bisa dibaca */
+        boolean terima(String nama, String keterangan);
+    }
+
     /**
      * Mengumpulkan semua foto beserta keterangannya.
      *
      * @return keterangan bon tiap transaksi untuk kolom F sheet Rincian.
      */
     private Map<Transaksi, String> susunFoto(
-            List<Transaksi> transaksi, List<String> umum,
-            List<ExcelHelper.Gambar> gambar, List<String> fotoHilang) {
+            IsiLaporan l, List<String> fotoHilang, PenerimaFoto penerima) {
 
         Map<Transaksi, String> keterangan = new IdentityHashMap<>();
+        int nomorLampiran = 0;
 
-        for (String jenis : new String[]{"Material", "Jasa", "Operasional"}) {
+        for (String jenis : JENIS) {
             int nomorTransaksi = 0;
 
-            for (Transaksi t : transaksi) {
+            for (Transaksi t : l.transaksi) {
                 if (!t.jenis.equals(jenis)) continue;
                 nomorTransaksi++;
 
                 List<String> nomor = new ArrayList<>();
                 for (String nama : t.foto) {
-                    if (tambahGambar(gambar, nama, "Bon " + jenis + " no. " + nomorTransaksi
+                    if (penerima.terima(nama, "Bon " + jenis + " no. " + nomorTransaksi
                             + " | " + t.uraian + " | " + formatRupiah(t.nominal))) {
-                        nomor.add(String.valueOf(gambar.size()));
+                        nomor.add(String.valueOf(++nomorLampiran));
                     } else {
                         fotoHilang.add(jenis + " - " + t.uraian);
                     }
@@ -1998,8 +2426,8 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        for (String nama : umum) {
-            if (!tambahGambar(gambar, nama, "Lampiran lain")) fotoHilang.add("Lampiran lain");
+        for (String nama : l.fotoUmum) {
+            if (!penerima.terima(nama, "Lampiran lain")) fotoHilang.add("Lampiran lain");
         }
 
         return keterangan;
@@ -2017,6 +2445,93 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // =====================================================================
+    // Preview isi Excel
+    // =====================================================================
+
+    /** Menyusun isi Excel dari data di layar lalu menampilkannya, tanpa menyimpan. */
+    private void bukaPreview() {
+        tutupPapanKetik();
+        preview.buka(fileAktifNama.isEmpty() ? "Belum disimpan" : fileAktifNama);
+        tombolKembali.setEnabled(true);
+        if (formTerisi()) {
+            beriTahu("Isian di tab Input yang belum ditambahkan tidak ikut tampil");
+        }
+
+        int nomor = ++nomorPreview;
+        IsiLaporan laporan = ambilIsiLaporan();
+
+        executor.execute(() -> {
+            try {
+                List<Pratinjau.Foto> foto = new ArrayList<>();
+                Map<Transaksi, String> keterangan = susunFoto(
+                        laporan, new ArrayList<>(), (nama, ket) -> {
+                            File f = fileFoto(nama);
+                            if (!f.exists()) return false;
+                            int[] ukuran = FotoHelper.ukuran(f);
+                            foto.add(new Pratinjau.Foto(f, ket, ukuran[0], ukuran[1]));
+                            return true;
+                        });
+
+                Pratinjau hasil;
+                try (InputStream template = getAssets().open("TEMPLATE.xlsx")) {
+                    hasil = Pratinjau.susun(template, susunSel(laporan, keterangan), foto);
+                }
+                diLayar(layar -> {
+                    if (nomor == layar.nomorPreview && layar.preview.terbuka()) {
+                        layar.preview.tampilkan(hasil);
+                    }
+                });
+            } catch (Throwable t) {
+                Log.e(TAG, "Preview gagal", t);
+                diLayar(layar -> {
+                    if (nomor != layar.nomorPreview) return;
+                    layar.tutupLapisan();
+                    layar.tampilkanError("Preview tidak bisa ditampilkan", t);
+                });
+            }
+        });
+    }
+
+    /** Membuka file di aplikasi Excel; disimpan dulu jika ada yang belum tersimpan. */
+    private void bukaDiExcel() {
+        if (fileAktifUri.isEmpty() || adaPerubahan()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Simpan dulu?")
+                    .setMessage("File perlu disimpan supaya isinya sama dengan di layar ini.")
+                    .setPositiveButton("Simpan & Buka", (d, w) ->
+                            simpan(MainActivity::bukaFileDiExcel))
+                    .setNegativeButton("Batal", null)
+                    .show();
+            return;
+        }
+        bukaFileDiExcel();
+    }
+
+    private void bukaFileDiExcel() {
+        Uri uri = Uri.parse(fileAktifUri);
+        int baca = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        try {
+            Intent buka = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, BerkasExcel.MIME_XLSX);
+            try {
+                startActivity(buka.addFlags(baca | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+            } catch (SecurityException hanyaBaca) {
+                buka.setFlags(baca);
+                startActivity(buka);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Tidak ada aplikasi Excel", e);
+            new AlertDialog.Builder(this)
+                    .setTitle("Belum ada aplikasi Excel")
+                    .setMessage("Pasang Microsoft Excel atau Google Spreadsheet dari Play "
+                            + "Store untuk membuka file ini. Filenya sudah tersimpan: "
+                            + fileAktifNama)
+                    .setPositiveButton("Mengerti", null)
+                    .show();
+        }
+    }
+
     private void selesaiSimpan(PermintaanSimpan p, Uri uri, String nama,
                                String sidik, String isi) {
         fileAktifUri = uri.toString();
@@ -2029,12 +2544,13 @@ public class MainActivity extends AppCompatActivity {
         perbaruiInfoFile();
         simpanDraf();
         txtStatus.setText("Tersimpan: " + nama);
+        preview.setNama(nama);
 
         if (p.lanjutan != null) {
-            Toast.makeText(this, "Tersimpan: " + nama, Toast.LENGTH_SHORT).show();
+            beriTahuBerhasil("Tersimpan: " + nama);
             p.lanjutan.jalankan(this);
         } else if (p.tujuan != null) {
-            Toast.makeText(this, "Perubahan disimpan ke " + nama, Toast.LENGTH_LONG).show();
+            beriTahuBerhasil("Perubahan disimpan ke " + nama);
         } else {
             // File baru: tawarkan langsung untuk dibagikan.
             new AlertDialog.Builder(this)
@@ -2194,8 +2710,7 @@ public class MainActivity extends AppCompatActivity {
             startActivity(Intent.createChooser(kirim, "Bagikan file reimbursement"));
         } catch (Exception e) {
             Log.e(TAG, "Gagal membagikan", e);
-            Toast.makeText(this, "Tidak ada aplikasi untuk membagikan file",
-                    Toast.LENGTH_LONG).show();
+            peringatkan("Tidak ada aplikasi untuk membagikan file");
         }
     }
 
@@ -2203,7 +2718,7 @@ public class MainActivity extends AppCompatActivity {
         List<RiwayatEkspor.Item> daftar = riwayat.muat();
 
         if (daftar.isEmpty()) {
-            Toast.makeText(this, "Belum ada riwayat file", Toast.LENGTH_SHORT).show();
+            beriTahu("Belum ada riwayat file");
             return;
         }
 
@@ -2239,9 +2754,7 @@ public class MainActivity extends AppCompatActivity {
                                 bagikanFile(uri, item.namaFile);
                             } else {
                                 riwayat.hapus(item.uri);
-                                Toast.makeText(this,
-                                        "Dihapus dari riwayat (file Excel tetap ada)",
-                                        Toast.LENGTH_SHORT).show();
+                                beriTahu("Dihapus dari riwayat (file Excel tetap ada)");
                             }
                         })
                 .setNegativeButton("Tutup", null)
@@ -2391,8 +2904,7 @@ public class MainActivity extends AppCompatActivity {
             int index = form.optInt("editIndex", -1);
             if (index >= 0 && index < transaksiList.size()) {
                 editIndex = index;
-                btnTambahTransaksi.setText("✓  Simpan Perubahan");
-                btnBatalEdit.setVisibility(View.VISIBLE);
+                tampilkanModeEdit(true);
             }
 
             migrasiFotoVersiLama(root);
@@ -2503,6 +3015,8 @@ public class MainActivity extends AppCompatActivity {
         bersihkanFotoTakTerpakai();
 
         txtStatus.setText("Siap digunakan.");
+        aktivitasTerbuka = true;
+        tampilkanAktivitas();
     }
 
     // =====================================================================
@@ -2622,8 +3136,7 @@ public class MainActivity extends AppCompatActivity {
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(
                                 ClipData.newPlainText("Error Rembuse", teksDetail));
-                        Toast.makeText(this, "Detail error disalin",
-                                Toast.LENGTH_SHORT).show();
+                        beriTahuBerhasil("Detail error disalin");
                     }
                 })
                 .setNegativeButton("Tutup", null)
@@ -2687,6 +3200,10 @@ public class MainActivity extends AppCompatActivity {
         NumberFormat rupiah = NumberFormat.getCurrencyInstance(localeIndonesia);
         rupiah.setMaximumFractionDigits(0);
         return rupiah.format(angka);
+    }
+
+    private String formatRibuan(double angka) {
+        return NumberFormat.getIntegerInstance(localeIndonesia).format(angka);
     }
 
     private double totalDari(List<Transaksi> data, String jenis) {

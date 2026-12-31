@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Contoh bon di layar kamera untuk tutorial -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="60dp"
+    android:height="60dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <path
+        android:fillColor="#8C838C"
+        android:fillType="evenOdd"
+        android:pathData="M0,0h60v60h-60z" />
+    <path
+        android:fillColor="#18000000"
+        android:fillType="evenOdd"
+        android:pathData="M0,44L60,30V60H0z" />
+    <group
+        android:pivotX="30"
+        android:pivotY="30"
+        android:rotation="-5">
+        <path
+            android:fillColor="#30000000"
+            android:pathData="M16.5,11h32v44l-4,-3 -4,3 -4,-3 -4,3 -4,-3 -4,3 -4,-3 -4,3z" />
+        <path
+            android:fillColor="#FFFDF8"
+            android:pathData="M15,7h32v44l-4,-3 -4,3 -4,-3 -4,3 -4,-3 -4,3 -4,-3 -4,3z" />
+        <path
+            android:pathData="M23,13h16"
+            android:strokeWidth="2.4"
+            android:strokeColor="#25062F" />
+        <path
+            android:pathData="M20,20h13M38,20h5M20,25h10M37,25h6M20,30h14M38,30h5"
+            android:strokeWidth="1.5"
+            android:strokeColor="#6C7884" />
+        <path
+            android:pathData="M20,35h1.5M23,35h1.5M26,35h1.5M29,35h1.5M32,35h1.5M35,35h1.5M38,35h1.5M41,35h1.5"
+            android:strokeWidth=".8"
+            android:strokeColor="#A8B0B8" />
+        <path
+            android:pathData="M20,41h7M33,41h10"
+            android:strokeWidth="2.4"
+            android:strokeColor="#25062F" />
+    </group>
+</vector>

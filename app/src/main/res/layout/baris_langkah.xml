@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/sorot_baris"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="60dp">
+
+    <com.etdah.rembuseapps.ui.TombolKaca
+        android:id="@+id/ikonLangkah"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:padding="0dp"
+        app:gaya="putih"
+        app:radius="14dp"
+        app:ukuranIkon="23dp"
+        app:warnaIkon="@color/ungu_teks" />
+
+    <TextView
+        android:id="@+id/namaLangkah"
+        style="@style/Rembuse.Teks"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/jakarta_tebal"
+        android:textSize="17sp" />
+
+    <ImageView
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginEnd="4dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_kanan_kecil" />
+</LinearLayout>

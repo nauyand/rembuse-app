@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dipakai bersama oleh komponen kaca. -->
+    <attr name="radius" format="dimension" />
+    <!-- Tebal tepi bawah yang terlihat, memberi kesan kaca tebal. -->
+    <attr name="tebal" format="dimension" />
+
+    <declare-styleable name="LatarView">
+        <!-- 0, 1, atau 2: susunan bentuk di latar. -->
+        <attr name="varian" format="integer" />
+    </declare-styleable>
+
+    <declare-styleable name="PanelKaca">
+        <attr name="radius" />
+        <attr name="tebal" />
+        <!-- Kepekatan putih di atas dan bawah panel (0-1). -->
+        <attr name="pekatAtas" format="float" />
+        <attr name="pekatBawah" format="float" />
+    </declare-styleable>
+
+    <declare-styleable name="TombolKaca">
+        <attr name="radius" />
+        <attr name="tebal" />
+        <attr name="gaya" format="enum">
+            <enum name="utama" value="0" />
+            <enum name="putih" value="1" />
+            <enum name="garis" value="2" />
+            <enum name="polos" value="3" />
+            <enum name="pil" value="4" />
+        </attr>
+        <attr name="ikon" format="reference" />
+        <attr name="ukuranIkon" format="dimension" />
+        <attr name="warnaIkon" format="color" />
+        <attr name="ikonDiAtas" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="PilihanGeser">
+        <attr name="radius" />
+        <attr name="tebal" />
+        <attr name="gayaPilihan" format="enum">
+            <enum name="segmen" value="0" />
+            <enum name="tab" value="1" />
+            <enum name="lembar" value="2" />
+        </attr>
+    </declare-styleable>
+
+    <declare-styleable name="KepalaView">
+        <attr name="judul" format="string" />
+    </declare-styleable>
+</resources>

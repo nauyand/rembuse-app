@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false">
+
+    <com.etdah.rembuseapps.ui.LatarView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:varian="1" />
+
+    <LinearLayout
+        android:id="@+id/isiPreview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:gravity="center_vertical">
+
+            <com.etdah.rembuseapps.ui.PanelKaca
+                android:id="@+id/btnPreviewTutup"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:clickable="true"
+                android:contentDescription="Kembali"
+                android:focusable="true"
+                android:gravity="center"
+                app:pekatAtas="0.76"
+                app:pekatBawah="0.5"
+                app:radius="23dp"
+                app:tebal="6dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_kiri" />
+            </com.etdah.rembuseapps.ui.PanelKaca>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Rembuse.Teks.Judul"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:letterSpacing="-0.02"
+                    android:text="Preview"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/previewNamaFile"
+                    style="@style/Rembuse.Teks"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="middle"
+                    android:maxLines="1"
+                    android:textSize="13sp"
+                    tools:text="Reimburse Proyek A.xlsx" />
+            </LinearLayout>
+
+            <com.etdah.rembuseapps.ui.PanelKaca
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:gravity="center_vertical"
+                app:pekatAtas="0.76"
+                app:pekatBawah="0.5"
+                app:radius="23dp"
+                app:tebal="6dp">
+
+                <com.etdah.rembuseapps.ui.TombolKaca
+                    android:id="@+id/btnPerkecil"
+                    android:layout_width="47dp"
+                    android:layout_height="46dp"
+                    android:contentDescription="Perkecil"
+                    android:padding="0dp"
+                    app:gaya="polos"
+                    app:ikon="@drawable/ic_kurang"
+                    app:ukuranIkon="22dp"
+                    app:warnaIkon="@color/tinta" />
+
+                <com.etdah.rembuseapps.ui.TombolKaca
+                    android:id="@+id/btnPerbesar"
+                    android:layout_width="47dp"
+                    android:layout_height="46dp"
+                    android:contentDescription="Perbesar"
+                    android:padding="0dp"
+                    app:gaya="polos"
+                    app:ikon="@drawable/ic_tambah"
+                    app:ukuranIkon="22dp"
+                    app:warnaIkon="@color/tinta" />
+            </com.etdah.rembuseapps.ui.PanelKaca>
+        </LinearLayout>
+
+        <com.etdah.rembuseapps.ui.PilihanGeser
+            android:id="@+id/tabSheet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:padding="6dp"
+            app:gayaPilihan="lembar"
+            app:radius="22dp"
+            app:tebal="6dp">
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:text="Resume"
+                android:textSize="15sp" />
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:text="Rincian"
+                android:textSize="15sp" />
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:text="Lampiran"
+                android:textSize="15sp" />
+        </com.etdah.rembuseapps.ui.PilihanGeser>
+
+        <com.etdah.rembuseapps.ui.PanelKaca
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="20dp"
+            android:layout_weight="1"
+            android:padding="10dp"
+            app:pekatAtas="0.6"
+            app:pekatBawah="0.32"
+            app:radius="28dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/kertas">
+
+                <com.etdah.rembuseapps.ui.WadahLembar
+                    android:id="@+id/kertas"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <LinearLayout
+                    android:id="@+id/previewTunggu"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ProgressBar
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:indeterminateTint="@color/axius" />
+
+                    <TextView
+                        style="@style/Rembuse.Teks.Redup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Menyiapkan isi Excel…" />
+                </LinearLayout>
+            </FrameLayout>
+        </com.etdah.rembuseapps.ui.PanelKaca>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:clipChildren="false">
+
+            <com.etdah.rembuseapps.ui.PanelKaca
+                android:id="@+id/btnBukaExcel"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.22"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
+                app:pekatAtas="0.82"
+                app:pekatBawah="0.6"
+                app:radius="22dp">
+
+                <TextView
+                    style="@style/Rembuse.Teks"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jakarta_tebal"
+                    android:gravity="center"
+                    android:text="Buka di Excel"
+                    android:textSize="16sp" />
+            </com.etdah.rembuseapps.ui.PanelKaca>
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                android:id="@+id/btnPreviewSimpan"
+                style="@style/Rembuse.Tombol.Utama"
+                android:layout_width="0dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:text="Simpan"
+                app:ikon="@drawable/ic_simpan" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

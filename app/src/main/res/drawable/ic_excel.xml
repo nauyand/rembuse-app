@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File Excel -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="56dp"
+    android:viewportWidth="48"
+    android:viewportHeight="56">
+    <path
+        android:fillColor="#3F7F61"
+        android:fillType="evenOdd"
+        android:pathData="M4,3h28l12,12v38H4z" />
+    <path
+        android:fillColor="#B9D6C7"
+        android:fillType="evenOdd"
+        android:pathData="M32,3v12h12z" />
+    <path
+        android:pathData="M15,26l18,19M33,26L15,45"
+        android:strokeWidth="5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

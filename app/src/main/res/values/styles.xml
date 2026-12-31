@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Rembuse" />
+
+    <!-- Halaman: gulir penuh sampai ke balik jam HP dan menu bawah. -->
+    <style name="Rembuse.Halaman">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:clipChildren">false</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:fillViewport">true</item>
+        <item name="android:scrollbars">none</item>
+    </style>
+
+    <style name="Rembuse.IsiHalaman">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:clipChildren">false</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+    </style>
+
+    <!-- Padding ditulis per sisi: android:padding akan menimpa angka khusus tiap panel. -->
+    <style name="Rembuse.Panel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">21dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <style name="Rembuse.Teks">
+        <item name="android:fontFamily">@font/jakarta_semi</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="Rembuse.Teks.Redup">
+        <item name="android:textColor">@color/redup</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Rembuse.Teks.Judul">
+        <item name="android:fontFamily">@font/jakarta_ekstra</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="Rembuse.Label" parent="Rembuse.Teks">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">5dp</item>
+        <item name="android:fontFamily">@font/jakarta_tebal</item>
+        <item name="android:textColor">@color/redup</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="Rembuse.Isian">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">@drawable/lekuk</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">@font/jakarta_semi</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="android:textColorHint">@color/petunjuk</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Rembuse.Isian.Tanggal">
+        <item name="android:focusable">false</item>
+        <item name="android:cursorVisible">false</item>
+        <item name="android:inputType">none</item>
+    </style>
+
+    <style name="Rembuse.Tombol">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">10dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingRight">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">@font/jakarta_tebal</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="gaya">putih</item>
+    </style>
+
+    <style name="Rembuse.Tombol.Utama">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="gaya">utama</item>
+    </style>
+
+    <style name="Rembuse.Tombol.Garis">
+        <item name="android:minHeight">50dp</item>
+        <item name="gaya">garis</item>
+        <item name="ukuranIkon">21dp</item>
+    </style>
+
+    <!-- Kotak dengan ikon di atas tulisan: Kamera, Galeri. -->
+    <style name="Rembuse.Tombol.Kotak">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">60dp</item>
+        <item name="android:paddingLeft">7dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingRight">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="ikonDiAtas">true</item>
+        <item name="radius">15dp</item>
+        <item name="warnaIkon">@color/ungu_teks</item>
+    </style>
+
+    <!-- Tulisan di dalam pilihan geser. -->
+    <style name="Rembuse.Pilihan" parent="Rembuse.Tombol">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingLeft">2dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingRight">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="gaya">polos</item>
+    </style>
+
+    <style name="Rembuse.Pilihan.Tab">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:textSize">15sp</item>
+        <item name="ukuranIkon">21dp</item>
+    </style>
+
+    <style name="Rembuse.Chip" parent="Rembuse.Teks">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:fontFamily">@font/jakarta_tebal</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Baris menu di tab File. -->
+    <style name="Rembuse.BarisMenu" parent="Rembuse.Teks">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:background">@drawable/sorot_baris</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">@font/jakarta_tebal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textColor">@color/teks_menu</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:drawablePadding">13dp</item>
+        <item name="drawableEndCompat">@drawable/ic_kanan_kecil</item>
+    </style>
+
+    <style name="Rembuse.Garis">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:background">@color/garis</item>
+    </style>
+
+    <!-- Gambar contoh di Cara pakai: ukuran tetap (dp) karena ikut diskalakan. -->
+    <style name="Rembuse.Contoh" parent="Rembuse.Teks" />
+
+    <style name="Rembuse.Contoh.Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">@font/jakarta_tebal</item>
+        <item name="android:textColor">@color/redup</item>
+        <item name="android:textSize">14dp</item>
+    </style>
+
+    <style name="Rembuse.Contoh.Isian">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/lekuk</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+    </style>
+
+    <style name="Rembuse.Contoh.Tanda">
+        <item name="android:layout_width">42dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">@drawable/tanda</item>
+        <item name="android:fontFamily">@font/jakarta_ekstra</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">17dp</item>
+    </style>
+</resources>

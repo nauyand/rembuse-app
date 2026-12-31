@@ -110,7 +110,7 @@ public class ExcelHelper {
      * java.awt.Color yang tidak ada di Android sehingga aplikasi crash.
      * Tanggal selalu dikembalikan sebagai dd/MM/yyyy.
      */
-    private static String cellText(Cell cell) {
+    static String cellText(Cell cell) {
         if (cell == null) return "";
 
         try {
@@ -156,7 +156,7 @@ public class ExcelHelper {
                 .toPlainString();
     }
 
-    private static String teksSel(Sheet sheet, int baris, int kolom) {
+    static String teksSel(Sheet sheet, int baris, int kolom) {
         if (baris < 0) return "";
         Row row = sheet.getRow(baris);
         return row == null ? "" : cellText(row.getCell(kolom));
@@ -235,7 +235,7 @@ public class ExcelHelper {
      * transaksi dari judul dan baris "Total"-nya, supaya tetap terbaca benar
      * walaupun ada baris yang disisipkan atau dihapus di Excel.
      */
-    private static int[] cariBagian(Sheet sheet, String judul, int awalBaku, int akhirBaku) {
+    static int[] cariBagian(Sheet sheet, String judul, int awalBaku, int akhirBaku) {
         int batas = Math.min(sheet.getLastRowNum(), BARIS_MAKS);
 
         for (int r = 0; r < batas; r++) {
@@ -255,7 +255,7 @@ public class ExcelHelper {
     }
 
     /** Membaca kolom A-F untuk baris yang punya tanggal, nominal, atau uraian. */
-    private static void bacaBaris(Sheet sheet, int[] bagian, List<List<String>> result) {
+    static void bacaBaris(Sheet sheet, int[] bagian, List<List<String>> result) {
         for (int r = bagian[0] - 1; r < bagian[1]; r++) {
             List<String> values = new ArrayList<>();
 
@@ -478,24 +478,7 @@ public class ExcelHelper {
         try (Workbook workbook = WorkbookFactory.create(templateInput)) {
 
             // 1. Tulis data sel pada semua sheet.
-            for (Map.Entry<String, Map<String, Object>> sheetEntry
-                    : allValues.entrySet()) {
-
-                Sheet sheet = workbook.getSheet(sheetEntry.getKey());
-
-                if (sheet == null) {
-                    throw new IllegalArgumentException(
-                            "Sheet tidak ditemukan: " + sheetEntry.getKey());
-                }
-
-                for (Map.Entry<String, Object> entry
-                        : sheetEntry.getValue().entrySet()) {
-
-                    CellAddress address = new CellAddress(entry.getKey());
-                    tulisSel(sheet, address.getRow(), address.getColumn(),
-                            entry.getValue());
-                }
-            }
+            isiSel(workbook, allValues);
 
             // 2. Sisipkan foto bon pada sheet Lampiran, masing-masing
             //    dengan keterangan di atasnya dan proporsi aslinya.
@@ -581,19 +564,42 @@ public class ExcelHelper {
             // 3. Hitung ulang rumus template (total, saldo) agar nilainya
             //    langsung tampil, dan minta Excel menghitung ulang saat dibuka.
             workbook.setForceFormulaRecalculation(true);
-
-            try {
-                workbook.getCreationHelper()
-                        .createFormulaEvaluator()
-                        .evaluateAll();
-            } catch (Throwable t) {
-                // Tidak fatal: Excel tetap menghitung ulang saat dibuka.
-                android.util.Log.w("REMBUSE_EXCEL", "Evaluasi rumus dilewati", t);
-            }
+            hitungRumus(workbook);
 
             // 4. Simpan workbook sekali saja.
             workbook.write(output);
             output.flush();
+        }
+    }
+
+    /** Mengisi sel: nama sheet -> alamat sel -> nilai. */
+    static void isiSel(Workbook workbook, Map<String, Map<String, Object>> semua) {
+        for (Map.Entry<String, Map<String, Object>> isiSheet : semua.entrySet()) {
+            Sheet sheet = workbook.getSheet(isiSheet.getKey());
+
+            if (sheet == null) {
+                throw new IllegalArgumentException(
+                        "Sheet tidak ditemukan: " + isiSheet.getKey());
+            }
+
+            for (Map.Entry<String, Object> sel : isiSheet.getValue().entrySet()) {
+                CellAddress address = new CellAddress(sel.getKey());
+                tulisSel(sheet, address.getRow(), address.getColumn(), sel.getValue());
+            }
+        }
+    }
+
+    /** @return false jika rumus tidak bisa dihitung di HP ini. */
+    static boolean hitungRumus(Workbook workbook) {
+        try {
+            workbook.getCreationHelper()
+                    .createFormulaEvaluator()
+                    .evaluateAll();
+            return true;
+        } catch (Throwable t) {
+            // Tidak fatal: Excel tetap menghitung ulang saat dibuka.
+            android.util.Log.w("REMBUSE_EXCEL", "Evaluasi rumus dilewati", t);
+            return false;
         }
     }
 

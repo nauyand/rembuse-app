@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ImageView
+        android:id="@+id/kepalaLogo"
+        android:layout_width="46dp"
+        android:layout_height="40dp"
+        android:contentDescription="Logo Axius"
+        android:src="@drawable/logo_axius" />
+
+    <TextView
+        android:id="@+id/kepalaJudul"
+        style="@style/Rembuse.Teks.Judul"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:accessibilityHeading="true"
+        android:letterSpacing="-0.02"
+        android:maxLines="1"
+        android:textSize="32sp" />
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:id="@+id/btnCaraPakai"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="10dp"
+        android:clickable="true"
+        android:contentDescription="Cara pakai"
+        android:focusable="true"
+        android:gravity="center"
+        app:pekatAtas="0.76"
+        app:pekatBawah="0.5"
+        app:radius="23dp"
+        app:tebal="6dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_tanya" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:id="@+id/btnPengaturan"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="10dp"
+        android:clickable="true"
+        android:contentDescription="Pengaturan"
+        android:focusable="true"
+        android:gravity="center"
+        app:pekatAtas="0.76"
+        app:pekatBawah="0.5"
+        app:radius="23dp"
+        app:tebal="6dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_atur" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+</merge>

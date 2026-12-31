@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Contoh: cek sisa kas. Dibuat pada bidang 358 x 320 dp lalu diskalakan, jadi hurufnya memakai dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="358dp"
+    android:layout_height="320dp"
+    android:clipChildren="false"
+    tools:ignore="SpUsage">
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="316dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="24dp"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical"
+        android:paddingLeft="30dp"
+        android:paddingTop="18dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="22dp"
+        app:radius="32dp">
+
+        <TextView
+            style="@style/Rembuse.Teks.Redup"
+            android:layout_width="wrap_content"
+            android:layout_height="21dp"
+            android:fontFamily="@font/jakarta_tebal"
+            android:gravity="center_vertical"
+            android:text="Sisa kas"
+            android:textSize="15dp" />
+
+        <TextView
+            style="@style/Rembuse.Teks.Judul"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:letterSpacing="-0.03"
+            android:text="Rp965.000"
+            android:textSize="40dp" />
+
+        <LinearLayout
+            android:id="@+id/contohBatang"
+            android:layout_width="match_parent"
+            android:layout_height="18dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/jalur_batang"
+            android:weightSum="100">
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="36.7"
+                android:layout_marginEnd="3dp"
+                android:background="#730D89" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="20"
+                android:layout_marginEnd="3dp"
+                android:background="#B48AC3" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="11.1"
+                android:layout_marginEnd="3dp"
+                android:background="#DCCBE4" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/Rembuse.Teks.Redup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Terpakai 68% dari Rp3.000.000"
+            android:textSize="14dp" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="316dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="24dp"
+        android:layout_marginTop="190dp"
+        android:orientation="vertical"
+        android:paddingLeft="30dp"
+        android:paddingTop="6dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="12dp"
+        app:radius="28dp"
+        app:pekatAtas="0.76"
+        app:pekatBawah="0.55">
+
+        <com.etdah.rembuseapps.ui.BarisTransaksiView
+            android:id="@+id/contohBaris1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.etdah.rembuseapps.ui.BarisTransaksiView
+            android:id="@+id/contohBaris2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="48dp"
+        android:tag="tanda"
+        android:text="1" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="272dp"
+        android:tag="tanda"
+        android:text="2" />
+</FrameLayout>

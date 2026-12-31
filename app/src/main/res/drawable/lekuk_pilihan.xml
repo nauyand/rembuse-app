@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kolom pilihan (spinner): cekungan dengan panah ke bawah. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/lekuk" />
+    <item
+        android:width="18dp"
+        android:height="18dp"
+        android:drawable="@drawable/ic_bawah"
+        android:end="12dp"
+        android:gravity="center_vertical|end" />
+</layer-list>

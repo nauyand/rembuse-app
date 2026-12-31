@@ -19,6 +19,8 @@ public final class Pengaturan {
     private static final String KEY_PIC = "picDefault";
     private static final String KEY_KAS = "kasDefault";
     private static final String KEY_KATEGORI = "kategori_";
+    private static final String KEY_FPS = "tampilkanFps";
+    private static final String KEY_CARA_PAKAI = "sudahLihatCaraPakai";
 
     public static final String PERUSAHAAN_BAWAAN = "PT AXIUS TEKNOLOGI SILIWANGI";
     public static final double KAS_BAWAAN = 3000000.0;
@@ -70,7 +72,27 @@ public final class Pengaturan {
     }
 
     public void kembalikanBawaan() {
-        prefs.edit().clear().apply();
+        prefs.edit().clear()
+                .putBoolean(KEY_FPS, tampilkanFps())
+                .putBoolean(KEY_CARA_PAKAI, sudahLihatCaraPakai())
+                .apply();
+    }
+
+    public boolean tampilkanFps() {
+        return prefs.getBoolean(KEY_FPS, false);
+    }
+
+    public void setTampilkanFps(boolean ya) {
+        prefs.edit().putBoolean(KEY_FPS, ya).apply();
+    }
+
+    /** Cara pakai dibuka otomatis hanya sekali, saat aplikasi baru dipasang. */
+    public boolean sudahLihatCaraPakai() {
+        return prefs.getBoolean(KEY_CARA_PAKAI, false);
+    }
+
+    public void tandaiCaraPakaiDilihat() {
+        prefs.edit().putBoolean(KEY_CARA_PAKAI, true).apply();
     }
 
     public static List<String> kategoriBawaan(String jenis) {

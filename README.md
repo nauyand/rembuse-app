@@ -89,7 +89,7 @@ app/src/main/
 │   ├── Pengaturan.java           # Pengaturan (SharedPreferences)
 │   ├── RiwayatEkspor.java        # Riwayat file yang disimpan
 │   ├── Pratinjau.java            # Isi sheet untuk layar Preview
-│   ├── ui/                       # Komponen kaca, animasi, Preview, Cara pakai
+│   └── ui/                       # Komponen kaca, animasi, Preview, Cara pakai
 └── res/                          # Layout, menu, drawable, tema
 ```
 

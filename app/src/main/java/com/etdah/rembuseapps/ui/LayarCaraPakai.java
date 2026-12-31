@@ -201,7 +201,8 @@ public class LayarCaraPakai {
             View baris = pembuat.inflate(R.layout.poin_langkah, poin, false);
             ((TextView) baris.findViewById(R.id.nomorPoin)).setText(String.valueOf(i + 1));
             ((TextView) baris.findViewById(R.id.teksPoin))
-                    .setText(Html.fromHtml(l.poin[i], Html.FROM_HTML_MODE_COMPACT));
+                    .setText(HurufSpan.tebalkan(baris.getContext(),
+                            Html.fromHtml(l.poin[i], Html.FROM_HTML_MODE_COMPACT)));
             poin.addView(baris);
         }
 

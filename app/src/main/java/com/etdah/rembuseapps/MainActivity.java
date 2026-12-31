@@ -18,7 +18,6 @@ import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,6 +49,7 @@ import com.etdah.rembuseapps.ui.ChipKaca;
 import com.etdah.rembuseapps.ui.FotoView;
 import com.etdah.rembuseapps.ui.Gaya;
 import com.etdah.rembuseapps.ui.Gerak;
+import com.etdah.rembuseapps.ui.HurufSpan;
 import com.etdah.rembuseapps.ui.KepalaView;
 import com.etdah.rembuseapps.ui.LayarCaraPakai;
 import com.etdah.rembuseapps.ui.LayarCepat;
@@ -1770,10 +1770,10 @@ public class MainActivity extends AppCompatActivity {
             teks.append('\n').append(berubah
                     ? "Ada perubahan yang belum disimpan" : "Semua sudah tersimpan");
             gayaTeks(teks, 0, akhirNama, new AbsoluteSizeSpan(17, true),
-                    new StyleSpan(android.graphics.Typeface.BOLD),
+                    new HurufSpan(this),
                     new ForegroundColorSpan(getColor(R.color.tinta)));
             gayaTeks(teks, akhirNama, teks.length(),
-                    new StyleSpan(android.graphics.Typeface.BOLD),
+                    new HurufSpan(this),
                     new ForegroundColorSpan(getColor(berubah ? R.color.merah : R.color.redup)));
             txtFileAktif.setText(teks);
         }

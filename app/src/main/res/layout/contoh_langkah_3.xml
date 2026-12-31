@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Contoh: foto bon. Dibuat pada bidang 358 x 320 dp lalu diskalakan, jadi hurufnya memakai dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="358dp"
+    android:layout_height="320dp"
+    android:clipChildren="false"
+    tools:ignore="SpUsage">
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="264dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="10dp"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical"
+        android:paddingLeft="12dp"
+        android:paddingTop="12dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="12dp"
+        app:radius="46dp">
+
+        <ImageView
+            android:layout_width="240dp"
+            android:layout_height="240dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/contoh_bon_gelap"
+            android:tag="bulat:34" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <com.etdah.rembuseapps.ui.TombolKaca
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_marginLeft="278dp"
+        android:layout_marginTop="40dp"
+        android:padding="0dp"
+        app:gaya="utama"
+        app:ikon="@drawable/ic_kamera"
+        app:radius="36dp"
+        app:ukuranIkon="32dp"
+        app:warnaIkon="@color/white" />
+
+    <TextView
+        style="@style/Rembuse.Teks.Judul"
+        android:layout_width="92dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="268dp"
+        android:layout_marginTop="130dp"
+        android:gravity="center"
+        android:text="Kamera"
+        android:textSize="15dp" />
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="278dp"
+        android:layout_marginTop="204dp"
+        android:orientation="vertical"
+        android:paddingLeft="8dp"
+        android:paddingTop="8dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="8dp"
+        app:radius="20dp"
+        app:pekatAtas="0.95"
+        app:pekatBawah="0.85">
+
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/contoh_bon"
+            android:tag="bulat:13" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="260dp"
+        android:layout_marginTop="18dp"
+        android:tag="tanda"
+        android:text="1" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="-4dp"
+        android:layout_marginTop="116dp"
+        android:tag="tanda"
+        android:text="2" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="258dp"
+        android:layout_marginTop="186dp"
+        android:tag="tanda"
+        android:text="3" />
+</FrameLayout>

@@ -7,107 +7,129 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingLeft="24dp"
-        android:paddingTop="8dp"
-        android:paddingRight="24dp">
+        android:paddingLeft="20dp"
+        android:paddingTop="6dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="8dp">
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Label"
             android:layout_marginTop="8dp"
-            android:text="Nama perusahaan"
-            android:textColor="#6741A5"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:labelFor="@+id/editSetPerusahaan"
+            android:text="Nama perusahaan" />
 
         <EditText
             android:id="@+id/editSetPerusahaan"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Isian"
             android:hint="Contoh: PT Maju Jaya"
-            android:inputType="textCapCharacters"
-            android:singleLine="true" />
+            android:inputType="textCapCharacters" />
 
         <TextView
+            style="@style/Rembuse.Teks.Redup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Tampil di header aplikasi dan judul file Excel."
-            android:textColor="#8A8296"
-            android:textSize="11sp" />
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="Tampil sebagai judul di file Excel."
+            android:textSize="12sp" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Label"
             android:layout_marginTop="16dp"
-            android:text="PIC default"
-            android:textColor="#6741A5"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:labelFor="@+id/editSetPIC"
+            android:text="PIC default" />
 
         <EditText
             android:id="@+id/editSetPIC"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Terisi otomatis di reimbursement baru"
-            android:inputType="textCapWords"
-            android:singleLine="true" />
+            style="@style/Rembuse.Isian"
+            android:hint="Terisi otomatis di laporan baru"
+            android:inputType="textCapWords" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Label"
             android:layout_marginTop="16dp"
-            android:text="Kas default (Rp)"
-            android:textColor="#6741A5"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:labelFor="@+id/editSetKas"
+            android:text="Kas default (Rp)" />
 
         <EditText
             android:id="@+id/editSetKas"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:digits="0123456789."
+            style="@style/Rembuse.Isian"
             android:hint="Contoh: 3.000.000"
             android:inputType="number"
-            android:singleLine="true" />
+            android:digits="0123456789." />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Label"
             android:layout_marginTop="16dp"
-            android:text="Kategori (pisahkan dengan koma)"
-            android:textColor="#6741A5"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:labelFor="@+id/editSetKatMaterial"
+            android:text="Kategori Material (pisahkan dengan koma)" />
 
         <EditText
             android:id="@+id/editSetKatMaterial"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Isian"
             android:hint="Material"
-            android:inputType="textCapWords|textMultiLine" />
+            android:inputType="textCapWords|textMultiLine"
+            android:singleLine="false" />
+
+        <TextView
+            style="@style/Rembuse.Label"
+            android:layout_marginTop="12dp"
+            android:labelFor="@+id/editSetKatJasa"
+            android:text="Kategori Jasa" />
 
         <EditText
             android:id="@+id/editSetKatJasa"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Isian"
             android:hint="Jasa"
-            android:inputType="textCapWords|textMultiLine" />
+            android:inputType="textCapWords|textMultiLine"
+            android:singleLine="false" />
+
+        <TextView
+            style="@style/Rembuse.Label"
+            android:layout_marginTop="12dp"
+            android:labelFor="@+id/editSetKatOperasional"
+            android:text="Kategori Operasional" />
 
         <EditText
             android:id="@+id/editSetKatOperasional"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/Rembuse.Isian"
             android:hint="Operasional"
-            android:inputType="textCapWords|textMultiLine" />
+            android:inputType="textCapWords|textMultiLine"
+            android:singleLine="false" />
 
         <TextView
+            style="@style/Rembuse.Teks.Redup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
             android:text="Kolom yang dikosongkan akan kembali ke kategori bawaan."
-            android:textColor="#8A8296"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switchFps"
+            style="@style/Rembuse.Teks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:fontFamily="@font/jakarta_tebal"
+            android:minHeight="48dp"
+            android:text="Tampilkan angka FPS" />
+
+        <TextView
+            android:id="@+id/txtInfoLayar"
+            style="@style/Rembuse.Teks.Redup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="Untuk memeriksa kelancaran layar."
+            android:textSize="12sp" />
+
+        <com.etdah.rembuseapps.ui.TombolKaca
+            android:id="@+id/btnKembalikanBawaan"
+            style="@style/Rembuse.Tombol.Garis"
+            android:layout_marginTop="16dp"
+            android:text="Kembalikan pengaturan bawaan" />
     </LinearLayout>
-
 </ScrollView>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Contoh: isi data kegiatan. Dibuat pada bidang 358 x 320 dp lalu diskalakan, jadi hurufnya memakai dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="358dp"
+    android:layout_height="320dp"
+    android:clipChildren="false"
+    tools:ignore="SpUsage">
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="316dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="24dp"
+        android:layout_marginTop="14dp"
+        android:orientation="vertical"
+        android:paddingLeft="30dp"
+        android:paddingTop="20dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="26dp"
+        app:radius="32dp">
+
+        <TextView
+            style="@style/Rembuse.Contoh.Label"
+            android:text="Nama proyek / aktivitas" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Isian"
+            android:fontFamily="@font/jakarta_tebal"
+            android:text="Proyek A"
+            android:textSize="18dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Label"
+            android:text="PIC / penanggung jawab"
+            android:layout_marginTop="14dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Isian"
+            android:fontFamily="@font/jakarta_tebal"
+            android:text="Budi"
+            android:textSize="18dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Label"
+            android:text="Uang kas"
+            android:layout_marginTop="14dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Isian"
+            android:fontFamily="@font/jakarta_ekstra"
+            android:text="Rp3.000.000"
+            android:textSize="21dp" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="60dp"
+        android:tag="tanda"
+        android:text="1" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="146dp"
+        android:tag="tanda"
+        android:text="2" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="232dp"
+        android:tag="tanda"
+        android:text="3" />
+</FrameLayout>

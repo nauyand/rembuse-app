@@ -1,25 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Rembuseapps" parent="Theme.MaterialComponents.NoActionBar">
+    <!-- Satu tema terang: desain kaca Axius tidak punya versi gelap. -->
+    <style name="Theme.Rembuseapps" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/axius</item>
+        <item name="colorPrimaryVariant">@color/ungu_teks</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/axius</item>
+        <item name="colorSecondaryVariant">@color/ungu_teks</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorAccent">@color/axius</item>
+        <item name="colorError">@color/merah</item>
 
-        <!-- Warna utama -->
-        <item name="colorPrimary">#6741A5</item>
-        <item name="colorPrimaryVariant">#49306F</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:textColorPrimary">@color/tinta</item>
+        <item name="android:textColorSecondary">@color/redup</item>
+        <item name="android:textColorHint">@color/petunjuk</item>
+        <item name="android:colorControlHighlight">#1F730D89</item>
+        <item name="android:fontFamily">@font/jakarta</item>
 
-        <!-- Aksen ungu -->
-        <item name="colorSecondary">#B69AF5</item>
-        <item name="colorSecondaryVariant">#9270D5</item>
-        <item name="colorOnSecondary">#17121F</item>
+        <item name="android:windowBackground">@color/dasar</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
 
-        <!-- Background dark -->
-        <item name="android:windowBackground">#15131B</item>
-        <item name="android:statusBarColor">#15131B</item>
-        <item name="android:navigationBarColor">#15131B</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Rembuse.Dialog</item>
+        <item name="android:alertDialogTheme">@style/ThemeOverlay.Rembuse.Dialog</item>
+    </style>
 
-        <!-- Ikon status bar tetap terang -->
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+    <style name="ThemeOverlay.Rembuse.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Rembuse.Dialog</item>
+        <item name="android:backgroundDimAmount">0.38</item>
+        <item name="android:windowTitleStyle">@style/Rembuse.JudulDialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Rembuse.TombolDialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Rembuse.TombolDialog.Redup</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Rembuse.TombolDialog.Redup</item>
+        <item name="colorAccent">@color/axius</item>
+        <item name="colorPrimary">@color/axius</item>
+        <item name="android:textColorPrimary">@color/tinta</item>
+        <item name="android:fontFamily">@font/jakarta</item>
+    </style>
 
+    <style name="Animation.Rembuse.Dialog" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/dialog_masuk</item>
+        <item name="android:windowExitAnimation">@anim/dialog_keluar</item>
+    </style>
+
+    <!-- Dipakai Android untuk isi pesan dialog dan daftar pilihannya. -->
+    <style name="TextAppearance.AppCompat.Subhead" parent="Base.TextAppearance.AppCompat.Subhead">
+        <item name="android:fontFamily">@font/jakarta</item>
+    </style>
+
+    <style name="Rembuse.JudulDialog" parent="RtlOverlay.DialogWindowTitle.AppCompat">
+        <item name="android:fontFamily">@font/jakarta_ekstra</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/tinta</item>
+        <item name="android:maxLines">3</item>
+    </style>
+
+    <style name="Rembuse.TombolDialog" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:fontFamily">@font/jakarta_ekstra</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/ungu_teks</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Rembuse.TombolDialog.Redup">
+        <item name="android:textColor">@color/tinta</item>
     </style>
 </resources>

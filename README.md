@@ -12,6 +12,8 @@ Aplikasi Android untuk mencatat **reimbursement** (penggantian biaya) proyek: ca
   - **Simpan** memperbarui file yang sedang dibuka, tanpa membuat file baru.
   - **Simpan Sebagai File Baru** membuat file lain di `Documents/Rembuse/`; file lama tidak berubah.
 - **Buka file Excel** yang pernah disimpan untuk menambah atau merevisi data, lalu **Simpan** ke file yang sama (foto ikut dipulihkan).
+- **Preview** isi Excel per sheet (*Resume*, *Rincian*, *Lampiran*) sebelum disimpan.
+- **Cara pakai**: panduan enam langkah bergambar, muncul sekali saat baru dipasang dan bisa dibuka lagi lewat tombol tanda tanya.
 - **Riwayat file** (50 file terakhir).
 - **Pengaturan**: nama perusahaan, PIC default, kas default, dan daftar kategori.
 - **Draf otomatis**: data tidak hilang saat layar diputar atau aplikasi ditutup.
@@ -25,6 +27,12 @@ Saat **Simpan** ditekan, aplikasi:
 - menawarkan **Simpan Sebagai** jika file sudah dihapus atau hanya boleh dibaca.
 
 File selalu disusun ulang dari template. Isi sel yang diketik manual di Excel di luar baris transaksi (misalnya *No. ref*) ikut dipertahankan. Yang tidak bisa dipertahankan, seperti sheet tambahan, rumus sendiri, atau catatan di kolom Keterangan, ditampilkan dulu dan baru hilang jika Anda memilih **Timpa**.
+
+## Kelancaran Layar
+
+- Aplikasi meminta kecepatan layar tertinggi yang didukung HP (90/120/144 Hz). Mode hemat baterai dan pengaturan HP tetap bisa membatasinya.
+- Efek kacanya digambar sekali lalu dipakai ulang, jadi tidak ada blur yang dihitung saat menggulir.
+- Kecepatan sebenarnya bisa dilihat lewat **Pengaturan → Tampilkan angka FPS**.
 
 ## Kapasitas Template
 
@@ -80,7 +88,8 @@ app/src/main/
 │   ├── FotoHelper.java           # Kompres & perbaiki rotasi foto bon
 │   ├── Pengaturan.java           # Pengaturan (SharedPreferences)
 │   ├── RiwayatEkspor.java        # Riwayat file yang disimpan
-│   └── RingkasanView.java        # Grafik batang ringkasan
+│   ├── Pratinjau.java            # Isi sheet untuk layar Preview
+│   └── ui/                       # Komponen kaca, animasi, Preview, Cara pakai
 └── res/                          # Layout, menu, drawable, tema
 ```
 
@@ -88,8 +97,9 @@ app/src/main/
 
 - AndroidX AppCompat, Core, ConstraintLayout
 - Material Components
+- Huruf [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (lisensi OFL, ada di `assets/lisensi/`)
 - [Apache POI](https://poi.apache.org/) `poi-ooxml` 5.4.1 — untuk membaca/menulis `.xlsx`
 
 ## Mengganti Template
 
-Template ada di `app/src/main/assets/TEMPLATE.xlsx`. Jika tata letak sel diubah, sesuaikan juga alamat sel yang diisi di `MainActivity.java` (`tulisExcel()` dan `buatDataRincian()`), kapasitas baris di `kapasitas()`, dan alamat sel yang dibaca di `ExcelHelper.java`.
+Template ada di `app/src/main/assets/TEMPLATE.xlsx`. Jika tata letak sel diubah, sesuaikan juga alamat sel yang diisi di `MainActivity.java` (`susunSel()` dan `buatDataRincian()`), kapasitas baris di `kapasitas()`, dan alamat sel yang dibaca di `ExcelHelper.java` dan `Pratinjau.java`.

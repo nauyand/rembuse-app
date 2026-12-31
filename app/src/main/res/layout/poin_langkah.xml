@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp">
+
+    <TextView
+        android:id="@+id/nomorPoin"
+        style="@style/Rembuse.Teks.Judul"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/nomor"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="15dp" />
+
+    <TextView
+        android:id="@+id/teksPoin"
+        style="@style/Rembuse.Teks"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:lineSpacingExtra="3dp"
+        android:paddingTop="3dp"
+        android:textSize="16sp" />
+</LinearLayout>

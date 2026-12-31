@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Contoh: catat belanja. Dibuat pada bidang 358 x 320 dp lalu diskalakan, jadi hurufnya memakai dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="358dp"
+    android:layout_height="320dp"
+    android:clipChildren="false"
+    tools:ignore="SpUsage">
+
+    <com.etdah.rembuseapps.ui.PanelKaca
+        android:layout_width="316dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="24dp"
+        android:layout_marginTop="0dp"
+        android:orientation="vertical"
+        android:paddingLeft="22dp"
+        android:paddingTop="18dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="30dp"
+        app:radius="32dp">
+
+        <com.etdah.rembuseapps.ui.PilihanGeser
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:padding="4dp"
+            app:gayaPilihan="segmen"
+            app:radius="17dp">
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:layout_height="match_parent"
+                android:text="Material"
+                android:textSize="14dp" />
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:layout_height="match_parent"
+                android:text="Jasa"
+                android:textSize="14dp" />
+
+            <com.etdah.rembuseapps.ui.TombolKaca
+                style="@style/Rembuse.Pilihan"
+                android:layout_height="match_parent"
+                android:text="Operasional"
+                android:textSize="14dp"
+                android:layout_weight="1.25" />
+        </com.etdah.rembuseapps.ui.PilihanGeser>
+
+        <TextView
+            style="@style/Rembuse.Contoh.Label"
+            android:text="Untuk beli apa"
+            android:layout_marginTop="14dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Isian"
+            android:fontFamily="@font/jakarta_tebal"
+            android:text="Semen 40 kg"
+            android:textSize="18dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Label"
+            android:text="Harga (Rp)"
+            android:layout_marginTop="14dp" />
+
+        <TextView
+            style="@style/Rembuse.Contoh.Isian"
+            android:fontFamily="@font/jakarta_ekstra"
+            android:text="650.000"
+            android:textSize="21dp" />
+
+        <com.etdah.rembuseapps.ui.TombolKaca
+            style="@style/Rembuse.Tombol.Utama"
+            android:layout_height="52dp"
+            android:layout_marginTop="14dp"
+            android:minHeight="0dp"
+            android:padding="4dp"
+            android:text="Tambah Transaksi"
+            android:textSize="17dp"
+            app:ikon="@drawable/ic_tambah" />
+    </com.etdah.rembuseapps.ui.PanelKaca>
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="2dp"
+        android:layout_marginTop="24dp"
+        android:tag="tanda"
+        android:text="1" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="2dp"
+        android:layout_marginTop="113dp"
+        android:tag="tanda"
+        android:text="2" />
+
+    <TextView
+        style="@style/Rembuse.Contoh.Tanda"
+        android:layout_marginLeft="2dp"
+        android:layout_marginTop="262dp"
+        android:tag="tanda"
+        android:text="3" />
+</FrameLayout>

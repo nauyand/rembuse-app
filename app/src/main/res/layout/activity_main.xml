@@ -539,6 +539,37 @@
 
                 </LinearLayout>
 
+                <!-- File yang akan diperbarui oleh tombol Simpan -->
+                <TextView
+                    android:id="@+id/txtFileAktif"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="#F0EAFB"
+                    android:lineSpacingExtra="3dp"
+                    android:padding="10dp"
+                    android:text="File baru, belum pernah disimpan"
+                    android:textColor="#6741A5"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSimpan"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="6dp"
+                    android:text="Simpan"
+                    android:textAllCaps="false"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSimpanSebagai"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Simpan Sebagai File Baru"
+                    android:textAllCaps="false" />
+
                 <Button
                     android:id="@+id/btnReopenExcel"
                     android:layout_width="match_parent"
@@ -552,24 +583,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Riwayat Ekspor"
+                    android:text="Riwayat File"
                     android:textAllCaps="false" />
-
-                <Button
-                    android:id="@+id/btnEksporExcel"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="6dp"
-                    android:text="Ekspor ke Excel"
-                    android:textAllCaps="false"
-                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnBagikan"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Bagikan File Terakhir"
+                    android:text="Bagikan File Ini"
                     android:textAllCaps="false"
                     android:visibility="gone" />
 

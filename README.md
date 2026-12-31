@@ -8,11 +8,23 @@ Aplikasi Android untuk mencatat **reimbursement** (penggantian biaya) proyek: ca
 - **Foto bon** per transaksi dari kamera atau galeri, dikompres otomatis (sisi terpanjang 1600 px, JPEG kualitas 80) agar file Excel tetap kecil. Ada juga slot **lampiran lain** yang tidak terkait transaksi tertentu.
 - **Rekap**: daftar transaksi dengan filter & urutan, ringkasan visual porsi tiap jenis, dan pemakaian kas.
 - **Edit / hapus** transaksi.
-- **Ekspor Excel** dari `TEMPLATE.xlsx`: sheet *Resume*, *Rincian*, dan foto bon di sheet *Lampiran*. File disimpan di `Documents/Rembuse/` dan bisa langsung dibagikan.
-- **Buka ulang file Excel** hasil ekspor untuk melanjutkan atau merevisi data (foto ikut dipulihkan).
-- **Riwayat ekspor** (50 file terakhir).
+- **Simpan ke Excel** dari `TEMPLATE.xlsx`: sheet *Resume*, *Rincian*, dan foto bon di sheet *Lampiran*. File bisa langsung dibagikan.
+  - **Simpan** memperbarui file yang sedang dibuka, tanpa membuat file baru.
+  - **Simpan Sebagai File Baru** membuat file lain di `Documents/Rembuse/`; file lama tidak berubah.
+- **Buka file Excel** yang pernah disimpan untuk menambah atau merevisi data, lalu **Simpan** ke file yang sama (foto ikut dipulihkan).
+- **Riwayat file** (50 file terakhir).
 - **Pengaturan**: nama perusahaan, PIC default, kas default, dan daftar kategori.
 - **Draf otomatis**: data tidak hilang saat layar diputar atau aplikasi ditutup.
+
+## Menimpa File dengan Aman
+
+Saat **Simpan** ditekan, aplikasi:
+
+- memberi tahu dulu jika file sudah diubah di luar aplikasi (misalnya di Excel) sejak terakhir dibuka;
+- mengembalikan isi lama jika penulisan gagal di tengah jalan;
+- menawarkan **Simpan Sebagai** jika file sudah dihapus atau hanya boleh dibaca.
+
+File selalu disusun ulang dari template. Isi sel yang diketik manual di Excel di luar baris transaksi (misalnya *No. ref*) ikut dipertahankan. Yang tidak bisa dipertahankan, seperti sheet tambahan, rumus sendiri, atau catatan di kolom Keterangan, ditampilkan dulu dan baru hilang jika Anda memilih **Timpa**.
 
 ## Kapasitas Template
 
@@ -48,6 +60,14 @@ cd rembuseapps
 
 APK hasil build ada di `app/build/outputs/apk/debug/`. Bisa juga dibuka langsung di Android Studio lalu jalankan ke perangkat/emulator.
 
+## Tes
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+Tes di `app/src/test` menjalankan alur lengkap lewat tombol di layar (foto bon, buka file, Simpan, Simpan Sebagai) dengan Robolectric, tanpa perlu HP atau emulator.
+
 ## Struktur Kode
 
 ```
@@ -56,9 +76,10 @@ app/src/main/
 ├── java/com/etdah/rembuseapps/
 │   ├── MainActivity.java         # Layar utama: tab Input, Rekap, File
 │   ├── ExcelHelper.java          # Baca & tulis Excel (Apache POI)
+│   ├── BerkasExcel.java          # Simpan / timpa file di penyimpanan HP
 │   ├── FotoHelper.java           # Kompres & perbaiki rotasi foto bon
 │   ├── Pengaturan.java           # Pengaturan (SharedPreferences)
-│   ├── RiwayatEkspor.java        # Riwayat file yang diekspor
+│   ├── RiwayatEkspor.java        # Riwayat file yang disimpan
 │   └── RingkasanView.java        # Grafik batang ringkasan
 └── res/                          # Layout, menu, drawable, tema
 ```
@@ -71,4 +92,4 @@ app/src/main/
 
 ## Mengganti Template
 
-Template ada di `app/src/main/assets/TEMPLATE.xlsx`. Jika tata letak sel diubah, sesuaikan juga alamat sel yang diisi di `MainActivity.java` (bagian ekspor Excel) dan kapasitas baris di fungsi `kapasitas()`.
+Template ada di `app/src/main/assets/TEMPLATE.xlsx`. Jika tata letak sel diubah, sesuaikan juga alamat sel yang diisi di `MainActivity.java` (`tulisExcel()` dan `buatDataRincian()`), kapasitas baris di `kapasitas()`, dan alamat sel yang dibaca di `ExcelHelper.java`.

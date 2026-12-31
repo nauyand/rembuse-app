@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Isian nama file di dialog Simpan Sebagai (dibuat dari kode). -->
+    <item name="isianNamaFile" type="id" />
+</resources>
